@@ -10,7 +10,7 @@ artifact with no name anyone could pin.
 There are two commands and one of them is irreversible.
 
 ```bash
-just release v0.1.0     # local: eight checks, then an annotated tag
+just release v0.1.0     # local: seven checks, then an annotated tag
 git push origin v0.1.0  # publishes — see "What a push publishes"
 ```
 
@@ -67,12 +67,16 @@ already taken.
 7. **`ci` concluded `success` on this exact commit**, via `gh`. This one is not
    optional and it is not belt-and-braces: **the release pipeline runs no tests
    at all.** That is the intended bargain — `ci` triggers on pushes to `main` and
-   on pull requests, so re-running eight jobs here would double the wall clock to
+   on pull requests, so re-running its jobs here would double the wall clock to
    re-answer a question already answered. The bargain holds only while something
    confirms the answer was green, and nothing downstream of the tag does.
-8. **Both architectures cross-compile**, by building the real Dockerfile for
-   `linux/amd64` and `linux/arm64`. A broken build fails on a laptop in two
-   minutes instead of after a tag has taken a name that cannot be reused.
+
+   It also covers the image. `ci`'s `image` job builds the real Dockerfile for
+   `linux/amd64` and `linux/arm64` on every pull request and every push to
+   `main`, so a broken cross-compile fails on the pull request that caused it
+   rather than after a tag has taken a name that cannot be reused. `just release`
+   used to do that build itself, which made cutting a release depend on a local
+   Docker daemon; it no longer does.
 
 ## What a push publishes
 

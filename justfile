@@ -565,7 +565,7 @@ setup:
 # Release                                                                      #
 # --------------------------------------------------------------------------- #
 
-# Cut a release tag, after proving the eight things that make one publishable.
+# Cut a release tag, after proving the seven things that make one publishable.
 #
 # ⛔ THE TAG IS THE ONLY INPUT THE RELEASE PIPELINE HAS, AND IT IS PUSHED ONCE.
 # .github/workflows/release.yml has no `workflow_dispatch` on purpose and no
@@ -583,7 +583,8 @@ setup:
 # says so in its own header: `ci` has already run on this commit, so re-running
 # it would double the wall clock to re-answer an answered question. That bargain
 # holds only if something confirms the answer was green, and nothing downstream
-# of the tag does.
+# of the tag does. It also covers the image: ci builds the Dockerfile for both
+# architectures on every commit, so this recipe needs no local Docker daemon.
 #
 # Cut a release tag locally. Prints the push that publishes it.
 [group('release')]
@@ -677,14 +678,6 @@ release version:
     else
       echo "⚠ gh is not installed, so ci's verdict on $sha is unchecked. Verify by hand." >&2
     fi
-
-    # 8. The image the pipeline will build, built here first. A cross-compile
-    #    that breaks does so on a laptop in two minutes rather than after a tag
-    #    has taken a name that cannot be reused.
-    echo "→ proving both architectures cross-compile"
-    docker buildx build --platform linux/amd64,linux/arm64 \
-      --build-arg "VERSION=$v" --build-arg "COMMIT=$sha" \
-      --output=type=cacheonly . >/dev/null
 
     git tag -a "$v" -m "oto $v"
     echo
