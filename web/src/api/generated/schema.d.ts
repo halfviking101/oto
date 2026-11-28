@@ -3440,15 +3440,19 @@ export interface paths {
          * @description Standard Prometheus text exposition. Among the metrics oto guarantees are
          *     `oto_ingest_accepted_total`, `oto_ingest_rejected_total{reason}`, `oto_ingest_duration_seconds`,
          *     `oto_clock_skew_seconds`, `oto_thread_order_decisions_total{action,reason}`,
-         *     `oto_thread_gap_recovered_total{reason}`, `oto_thread_head_wait_seconds` and
-         *     `oto_delivery_claim_lost_total{mode}`. Every name listed here is constructed by a collector in
-         *     the tree and documented in `docs/runbooks/`.
+         *     `oto_thread_gap_recovered_total{reason}`, `oto_thread_head_wait_seconds`,
+         *     `oto_delivery_claim_lost_total{mode}`, `oto_render_invalid_total{provider,renderer,mode}` and
+         *     `oto_delivery_dead_total{provider,class}`. Every name listed here is constructed by a collector
+         *     in the tree and documented in `docs/runbooks/`. `oto_delivery_dead_total` is in the worker
+         *     process's registry only, so an `oto api` process does not serve it.
+         *     In a split deployment (`oto api` + `oto worker`) it is scrapeable only once the worker serves
+         *     its own metrics endpoint.
          *
          *     Do not write alert rules against names that are not exposed: a rule whose series never appears
          *     never fires, which is indistinguishable from a healthy system. Several counters promised by
          *     earlier drafts of this contract — `oto_reconcile_divergence`, `oto_source_degraded_holds_total`,
-         *     `oto_notification_suppressed_total`, `oto_delivery_attempts_total`, `oto_delivery_dead_total`,
-         *     `oto_render_invalid_total` and `oto_check_violation_total` — were never built. SPEC AC-34 and
+         *     `oto_notification_suppressed_total`, `oto_delivery_attempts_total` and
+         *     `oto_check_violation_total` — were never built. SPEC AC-34 and
          *     `docs/runbooks/README.md` record which durable fact answers each of those questions instead
          *     (mostly a column on `source_health`, `notifications` or `notification_deliveries`).
          *     `oto_thread_recovered_total` was renamed: it ships as `oto_thread_gap_recovered_total`.

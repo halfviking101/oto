@@ -81,6 +81,7 @@ in their own help strings.
 | Metric | Alertable | One line |
 |---|---|---|
 | [`oto_delivery_claim_lost_total`](oto_delivery_claim_lost_total.md) | **yes, page** | A send landed and could not be recorded |
+| [`oto_delivery_dead_total`](oto_delivery_dead_total.md) | **yes, page** | A delivery died and will not be retried. Worker process only; in a split deployment it is scrapeable only once the worker serves its own metrics endpoint |
 | [`oto_slack_unknown_action_total`](oto_slack_unknown_action_total.md) | **yes** | A button a human pressed that oto answered 200 and could not route |
 
 `internal/notification/service/metrics.go` and `internal/channels/service/metrics.go`.
@@ -121,7 +122,6 @@ instead. This table is the maintained copy; SPEC AC-34 mirrors it.
 | `oto_source_degraded_holds_total` | `source_health.status`; while it is not `healthy` the reaper is blocked (§B.4). The hold is a state you can read, not a rate you must integrate |
 | `oto_notification_suppressed_total{reason}` | `notifications.suppressed_reason` — the closed set in `internal/notification/domain/suppression.go`. §B.6 requires every suppression to be a durable row with a place in the UI, so the row is the primary artefact. (There is **no** `notification_suppressions` table; an earlier version of this page named one.) |
 | `oto_delivery_attempts_total{class}` | `notification_deliveries.attempts` / `.error_class`; per-job failures are on `oto_jobs_failed_total{class}` |
-| `oto_delivery_dead_total` | `notification_deliveries.status = 'dead'` with `error_class`; per-job deaths are on [`oto_jobs_dead_total`](oto_jobs_dead_total.md), which is alertable and paged |
 | `oto_check_violation_total{constraint}` | A `23514` maps to `errs.KindInternal` with the **constraint name as the error `Code`** (SPEC §L.9, `internal/*/repository/errors.go`), so the 500 and its log line name the constraint; on a job path it is counted by `oto_jobs_failed_total{class="internal"}` |
 
 **Built.** `oto_render_invalid_total` was on this table and now exists — see
@@ -129,6 +129,10 @@ instead. This table is the maintained copy; SPEC AC-34 mirrors it.
 wrong: it sent an operator to `oto_jobs_dead_total`, which never fires for a render failure because
 the delivery is marked dead inside the job and the job then succeeds. A struck name whose
 replacement fact is false is worse than the promise it replaced.
+
+**Built.** `oto_delivery_dead_total` was on this table too, and its entry was false the same way:
+it sent an operator to `oto_jobs_dead_total`, which a dead delivery never reaches, because the death
+is recorded inside a job that succeeds. See [`oto_delivery_dead_total`](oto_delivery_dead_total.md).
 
 `oto_thread_recovered_total` was an eighth such name, but it is a **rename, not a gap**: the metric
 shipped as [`oto_thread_gap_recovered_total`](oto_thread_gap_recovered_total.md). The SPEC and the

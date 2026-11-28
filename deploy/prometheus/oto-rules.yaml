@@ -228,6 +228,22 @@ groups:
           description: "There is a message in somebody's channel with no `sent` row behind it. oto may send it again."
           runbook_url: https://github.com/thulasi-ram/oto/blob/main/docs/runbooks/oto_delivery_claim_lost_total.md
 
+      - alert: OtoDeliveryDead
+        expr: sum by (provider, class) (increase(oto_delivery_dead_total[15m])) > 0
+        for: 0m
+        labels:
+          severity: critical
+          namespace: oto
+          service: oto
+        annotations:
+          summary: "{{ $labels.provider }} deliveries are dying ({{ $labels.class }})"
+          description: >-
+            A notification did not reach its destination and will not be retried.
+            The job that recorded it succeeded, so OtoJobsDead stays quiet. The
+            channel and the provider's error code are on the
+            `notification: a delivery is dead` WARN log.
+          runbook_url: https://github.com/thulasi-ram/oto/blob/main/docs/runbooks/oto_delivery_dead_total.md
+
       - alert: OtoThreadGapRecovered
         expr: sum by (reason) (rate(oto_thread_gap_recovered_total[15m])) > 0
         for: 15m
