@@ -102,11 +102,11 @@ lists every recipe with its group.
 
 | Release | |
 |---|---|
-| `just release <vX.Y.Z>` | eight checks, then an annotated tag. Cuts locally; never pushes |
+| `just release <vX.Y.Z>` | seven checks, then an annotated tag. Cuts locally; never pushes |
 | `just release-watch <vX.Y.Z>` | follow that tag's pipeline run, exiting non-zero if it failed |
 
 Pushing the tag is what publishes, and it is typed by hand on purpose.
-[`docs/releasing.md`](/oto/releasing/) is the whole procedure: what the eight checks are for, what
+[`docs/releasing.md`](/oto/releasing/) is the whole procedure: what the seven checks are for, what
 the pipeline puts in GHCR, and the one step it cannot do for you.
 
 ## The gate set
@@ -127,9 +127,9 @@ be CI's green. Each gate catches a class the others structurally cannot.
 | `just lint-reachability` | declarations wired to nothing — a zero-write or zero-read struct field, a json tag that does not round-trip with the contract, an exported `New*` with no caller outside its own file. Debt lives in [`tools/lintreach/baseline.txt`](tools/lintreach/baseline.txt) and can only shrink; `//oto:reachable-ok <reason>` is the escape hatch and an unused one is an error |
 | `just helm-check` | a chart that renders as YAML but not as Kubernetes, and a `fail` guard rail whose `.Values` path was renamed out from under it. `helm lint` alone is not the gate: it exits 0 on this chart at defaults, which `helm template` refuses to render. `kubeconform` is what rejects `apiVersion: v1beta9` and a `Deployment` with no `selector` |
 
-**What runs in what order.** CI does not order these gates. `.github/workflows/ci.yml` declares nine
+**What runs in what order.** CI does not order these gates. `.github/workflows/ci.yml` declares ten
 jobs — `go-lint`, `go-build`, `go-test`, `contract-dto`, `contract-server`, `ui`, `vocabulary`,
-`helm`, `reachability` — and runs them in parallel; the only dependency anywhere in the file is
+`helm`, `image`, `reachability` — and runs them in parallel; the only dependency anywhere in the file is
 `needs: [go-build]` on `go-test` and on `contract-server`. Locally, `just ci` is a single sequence,
 verbatim from `justfile` line 440:
 
