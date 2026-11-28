@@ -7,7 +7,8 @@
 //	oto            API and worker in ONE process (the default, and what a
 //	               single-container deployment runs)
 //	oto api        the HTTP API only; jobs are enqueued, never worked
-//	oto worker     the job worker only; no listener
+//	oto worker     the job worker only; no API listener, and only a
+//	               metrics one when telemetry.worker_metrics_addr is set
 //	oto migrate    apply every pending migration and exit
 //	oto replay     re-enqueue ingest.process_batch for a batch left `failed` or
 //	               `partial`, after a fix has shipped. THE ONE LEGAL EXIT FROM
@@ -237,10 +238,13 @@ func run() error {
 	}
 
 	if !m.serveHTTP {
-		// `oto worker`: nothing listens. Block until a signal, then fall into the
-		// deferred drain above.
+		// `oto worker`: no API listens. Block until a signal — serving only the
+		// metrics registry meanwhile, when `telemetry.worker_metrics_addr` asks
+		// for it — then fall into the deferred drain above.
 		logger.Info("worker running", slog.Bool("jobs", container.WorkersEnabled))
-		<-ctx.Done()
+		if err := serveWorkerMetrics(ctx, container); err != nil && !errors.Is(err, context.Canceled) {
+			return fmt.Errorf("worker metrics: %w", err)
+		}
 		logger.Info("stopped")
 		return nil
 	}

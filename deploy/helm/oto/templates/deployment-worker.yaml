@@ -1,7 +1,9 @@
 {{/*
-`oto worker` — the River job runtime. No listener, so there is no HTTP probe:
-oto exposes /healthz and /readyz on the API surface only, and inventing a TCP
-probe here would assert liveness from a socket that does not exist.
+`oto worker` — the River job runtime. No API listener, so there is no HTTP
+probe: oto exposes /healthz and /readyz on the API surface only. Its one
+listener, with `worker.metrics.enabled`, serves the metrics registry and nothing
+else — and a scrape answering says nothing about whether jobs are being worked,
+so it is not a liveness probe either.
 
 ⚠️ A WORKER WITH NO DATABASE EXITS AND IS MEANT TO. Unlike the API, which serves
 while Postgres is away so a liveness probe cannot kill it, a worker has nothing
@@ -92,9 +94,19 @@ spec:
             {{- include "oto.envFrom" . | nindent 12 }}
           env:
             {{- include "oto.secretEnv" . | nindent 12 }}
+            {{- if and .Values.worker.metrics.enabled .Values.config.telemetry.metrics_enabled }}
+            - name: OTO_TELEMETRY_WORKER_METRICS_ADDR
+              value: {{ printf ":%v" .Values.worker.metrics.port | quote }}
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+          {{- if and .Values.worker.metrics.enabled .Values.config.telemetry.metrics_enabled }}
+          ports:
+            - name: metrics
+              containerPort: {{ .Values.worker.metrics.port }}
+              protocol: TCP
+          {{- end }}
           resources:
             {{- toYaml .Values.worker.resources | nindent 12 }}
           {{- with .Values.extraVolumeMounts }}

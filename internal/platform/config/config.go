@@ -177,6 +177,14 @@ type TelemetryConfig struct {
 	OTLPEndpoint    string  `koanf:"otlp_endpoint"`
 	OTLPInsecure    bool    `koanf:"otlp_insecure"`
 	TraceSampleRate float64 `koanf:"trace_sample_rate" validate:"gte=0,lte=1"`
+
+	// WorkerMetricsAddr is where `oto worker` serves MetricsPath, and nothing
+	// else. Empty means it listens on nothing, as it always has. Every job,
+	// delivery and thread-ordering collector lives in the WORKER process, so a
+	// deployment that runs `oto api` and `oto worker` apart and scrapes only the
+	// API sees none of them; this is the address that lets them be scraped. The
+	// default single-process `oto` ignores it: its API port already serves them.
+	WorkerMetricsAddr string `koanf:"worker_metrics_addr" validate:"omitempty,hostname_port"`
 }
 
 // JobsConfig configures the river job queues.

@@ -1,7 +1,8 @@
 {{/*
-The API Service. The worker has no listener and therefore no Service — and no
-headless one either: nothing in oto discovers a worker by DNS, River's queue is
-the only thing that hands a worker work.
+The API Service. The worker's only listener is its metrics port, and its
+Service is in service-worker.yaml — there is no headless one: nothing in oto
+discovers a worker by DNS, River's queue is the only thing that hands a worker
+work.
 */}}
 apiVersion: v1
 kind: Service

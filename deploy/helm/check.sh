@@ -245,6 +245,7 @@ objects 'defaults + databaseUrl' -- \
   configmap.yaml:ConfigMap \
   secret.yaml:Secret \
   service.yaml:Service \
+  service-worker.yaml:Service \
   serviceaccount.yaml:ServiceAccount \
   deployment-api.yaml:Deployment \
   deployment-worker.yaml:Deployment \
@@ -268,6 +269,7 @@ objects 'ingress + autoscaling + bootstrap' -- \
   configmap.yaml:ConfigMap \
   secret.yaml:Secret \
   service.yaml:Service \
+  service-worker.yaml:Service \
   serviceaccount.yaml:ServiceAccount \
   deployment-api.yaml:Deployment \
   deployment-worker.yaml:Deployment \
@@ -288,6 +290,7 @@ render 'existingSecret' -- --set existingSecret=oto-secrets
 objects 'existingSecret' -- \
   configmap.yaml:ConfigMap \
   service.yaml:Service \
+  service-worker.yaml:Service \
   serviceaccount.yaml:ServiceAccount \
   deployment-api.yaml:Deployment \
   deployment-worker.yaml:Deployment \
@@ -307,6 +310,7 @@ objects 'slack http' -- \
   configmap.yaml:ConfigMap \
   secret.yaml:Secret \
   service.yaml:Service \
+  service-worker.yaml:Service \
   serviceaccount.yaml:ServiceAccount \
   deployment-api.yaml:Deployment \
   deployment-worker.yaml:Deployment \
@@ -337,6 +341,7 @@ hook_objects=(
   configmap.yaml:ConfigMap
   secret.yaml:Secret
   service.yaml:Service
+  service-worker.yaml:Service
   serviceaccount.yaml:ServiceAccount
   deployment-api.yaml:Deployment
   deployment-worker.yaml:Deployment
@@ -407,6 +412,36 @@ lines 'hooks.provider=none' -- \
 # The runtime image is distroless and has no shell, so no `|| true` was ever
 # available: the Job has to ask the binary for the behaviour.
 lines 'bootstrap tolerates a re-run' -- 'present:- --if-needed'
+
+# 6. The worker's metrics listener. Every job and delivery collector lives in the
+#    worker, so at the defaults it gets a `metrics` port, the address that turns
+#    the listener on, and a Service to scrape (the object lists above carry
+#    service-worker.yaml). Switching it off — or switching metrics off for the
+#    whole release — must take all three away, not leave a Service pointing at a
+#    port nothing listens on.
+render 'defaults: worker metrics' -- --set-string secrets.databaseUrl="$dsn"
+lines 'defaults: worker metrics' -- \
+  'present:name: OTO_TELEMETRY_WORKER_METRICS_ADDR' \
+  'present:value: ":9090"' \
+  'present:- name: metrics' \
+  'present:targetPort: metrics'
+
+for off in worker.metrics.enabled=false config.telemetry.metrics_enabled=false; do
+  render "$off" -- --set-string secrets.databaseUrl="$dsn" --set "$off"
+  objects "$off" -- \
+    configmap.yaml:ConfigMap \
+    secret.yaml:Secret \
+    service.yaml:Service \
+    serviceaccount.yaml:ServiceAccount \
+    deployment-api.yaml:Deployment \
+    deployment-worker.yaml:Deployment \
+    job-migrate.yaml:Secret \
+    job-migrate.yaml:Job \
+    pdb.yaml:PodDisruptionBudget
+  lines "$off" -- \
+    'absent:OTO_TELEMETRY_WORKER_METRICS_ADDR' \
+    'absent:name: metrics'
+done
 
 echo '==> guard rails (_helpers.tpl "oto.validateValues")'
 
