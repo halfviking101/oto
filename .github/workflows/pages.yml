@@ -1,6 +1,6 @@
 name: pages
 
-# The docs site, built and served at https://thulasi-ram.github.io/oto.
+# The docs site, built and served at https://treebohotels.github.io/oto.
 #
 # ⭐ THE MIRROR IS GENERATED AND CHECKED IN, WHICH IS WHY THIS WORKFLOW BUILDS
 # FROM SOURCE RATHER THAN PUBLISHING WHAT IS COMMITTED. `docs-site/scripts/

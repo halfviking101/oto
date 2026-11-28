@@ -7,7 +7,7 @@
 # values (scarab-pipeline `interpolatable_strings`, scheduler `interpolate_spec`).
 # A build step's `build.image:` is NOT one of them: it is copied verbatim from
 # this file into the BuildKit `--output type=image,name=…` argument, so
-# `ghcr.io/thulasi-ram/oto:${{ event.sha }}` would push a tag with braces in it
+# `ghcr.io/treebohotels/oto:${{ event.sha }}` would push a tag with braces in it
 # rather than a commit. Every tag this pipeline can publish is therefore one
 # somebody typed here, which is why `main` is the only one and why a `v*.*.*`
 # release still belongs to release.yml (see "what this cannot do" below).
@@ -59,7 +59,7 @@ steps:
       # the forge-derived GHCR credential is minted for — `registry_credential`
       # only attaches when the image reference starts with `ghcr.io/`, and the
       # installation token is scoped to this repository.
-      image: ghcr.io/thulasi-ram/oto:main
+      image: ghcr.io/treebohotels/oto:main
       # ⛔ NOT PUSHED ANY MORE — .github/workflows/main-image.yml OWNS `:main`.
       # Scarab is alpha, and across four runs this pipeline published nothing:
       # three never scheduled (a CPU request larger than the whole demo node) and

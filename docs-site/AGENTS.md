@@ -2,7 +2,7 @@
 
 This directory is a Starlight **mirror** of oto's documentation. It is built and
 deployed by `.github/workflows/pages.yml` on every push to `main` that touches a
-source doc, and served at <https://thulasi-ram.github.io/oto>. See `README.md`
+source doc, and served at <https://treebohotels.github.io/oto>. See `README.md`
 here for how to run it.
 
 ⛔ **The site is served from a PATH, not a domain root.** `site.config.mjs` holds

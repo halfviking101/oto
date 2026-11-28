@@ -491,7 +491,7 @@ lint-reachability:
 # for three releases, because they all asked about source. The release workflows
 # run this same script on the image they just pushed.
 #
-#     just probe-image ghcr.io/thulasi-ram/oto:0.1.3
+#     just probe-image ghcr.io/treebohotels/oto:0.2.2
 #
 # Needs docker and the image pullable. No Postgres: `oto api` serves `/` and
 # `/healthz` without a reachable database.

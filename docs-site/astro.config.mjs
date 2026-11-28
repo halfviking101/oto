@@ -18,7 +18,7 @@ export default defineConfig({
 		starlight({
 			title: 'oto',
 			description: 'The alert history layer your Prometheus stack does not have.',
-			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/thulasi-ram/oto' }],
+			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/treebohotels/oto' }],
 			// The icon mark, in kincha gold on washi and kindei gold on konshi.
 			//
 			// ⛔ TWO FILES BECAUSE AN `<img>` CANNOT INHERIT THE THEME. Starlight

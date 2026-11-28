@@ -132,12 +132,12 @@ being declared done, which is the standard the depguard rules were held to.
   ~~**The criterion is still not fully met: no oto container image is
   published.**~~ **Closed.** `.github/workflows/release.yml` builds the
   root `Dockerfile` on every `v[0-9]+.[0-9]+.[0-9]+*` tag and pushes
-  `ghcr.io/thulasi-ram/oto` (linux/amd64 + linux/arm64) tagged `X.Y.Z` — the tag
+  `ghcr.io/treebohotels/oto` (linux/amd64 + linux/arm64) tagged `X.Y.Z` — the tag
   `appVersion` resolves to — plus `vX.Y.Z`, `X.Y` and `sha-<commit>`, with the
   three linker stamps passed so `GET /api/v1/version` answers with a version and
   not `dev`. No `latest` is published while the chart is prerelease and tells
   operators to pin. ⚠️ The chart's default `image.repository` named the owner
-  `thulasiram`, and the repository is `github.com/thulasi-ram/oto` — GHCR
+  `thulasiram`, and the repository was then `github.com/thulasi-ram/oto` — GHCR
   accepts the built-in `GITHUB_TOKEN` only for a package under the repository's
   OWN owner, so that path was one no workflow could ever have written to. It was
   corrected to `ghcr.io/thulasi-ram/oto` in the same change, and the workflow
@@ -149,7 +149,8 @@ being declared done, which is the standard the depguard rules were held to.
   `maintainers[0].url` were not cosmetic: the release workflow makes the chart
   page reachable, and Artifacthub renders `sources` as its "go to source"
   button — a reader following either lands on a 404. They now read
-  `github.com/thulasi-ram/oto`. All 23 `runbook_url` values in
+  `github.com/treebohotels/oto`, where the repository has lived since
+  v0.2.2. All 23 `runbook_url` values in
   `deploy/prometheus/oto-rules.yaml` carried the same misspelling and are fixed
   too — an on-call engineer clicking through from a firing alert would have hit
   the same 404. What survives, correctly, is the Go module path itself

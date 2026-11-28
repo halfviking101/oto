@@ -16,7 +16,7 @@
 // `base: "/"` — plus re-running the sync.
 
 /** The origin the site is published under. Also what the sitemap is built from. */
-export const site = "https://thulasi-ram.github.io";
+export const site = "https://treebohotels.github.io";
 
 /**
  * The path prefix, with a leading and no trailing slash — Astro's own
