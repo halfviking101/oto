@@ -1,6 +1,10 @@
 package service
 
-import "github.com/prometheus/client_golang/prometheus"
+import (
+	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/thulasiram/oto/internal/notification/domain"
+)
 
 // Metrics is the notification module's delivery-side Prometheus surface. It is
 // built once at wiring time and injected, so nothing here reaches for a global
@@ -33,11 +37,26 @@ type Metrics struct {
 	// from the other side. The check name reaches an operator through the log line
 	// and through the dead delivery's stored error, next to the bytes that failed.
 	RenderInvalid *prometheus.CounterVec
+
+	// DeliveryDead counts deliveries that reached `dead`: a terminal provider
+	// error (a revoked token, a bot removed from its channel, an archived or
+	// missing channel), a spent retry budget, or a thread nothing can revive.
+	//
+	// THIS COUNTER IS AN ALERT, NOT A STATISTIC. The death is recorded inside the
+	// job and the job then reports success, so `oto_jobs_dead_total` stays flat
+	// while messages stop arriving. The channel and the provider's code are on
+	// the WARN log beside it.
+	DeliveryDead *prometheus.CounterVec
 }
 
 // NewMetrics registers the delivery metrics on reg. A nil registry yields
 // unregistered collectors, which keeps tests cheap and wiring order free.
-func NewMetrics(reg prometheus.Registerer) *Metrics {
+//
+// delivers says whether this process works delivery jobs. DeliveryDead is
+// registered only then: its series start at zero, and a process that delivers
+// nothing would export them flat at zero forever — a series that looks healthy
+// and cannot fire.
+func NewMetrics(reg prometheus.Registerer, delivers bool) *Metrics {
 	m := &Metrics{
 		ClaimLost: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "oto_delivery_claim_lost_total",
@@ -47,9 +66,26 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			Name: "oto_render_invalid_total",
 			Help: "Deliveries that died because oto could not render a legal payload. Every one is an oto bug: nobody was told and no provider was called.",
 		}, []string{"provider", "renderer", "mode"}),
+		DeliveryDead: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "oto_delivery_dead_total",
+			Help: "Deliveries that reached dead and will not be retried, by provider and error class. ALERT ON THIS: the job that recorded the death succeeds, so oto_jobs_dead_total does not move.",
+		}, []string{"provider", "class"}),
+	}
+	// Every series starts at zero: `increase()` cannot see one appear already
+	// at 1, so the first death after a restart would otherwise never fire.
+	for _, p := range []domain.ChannelType{domain.ChannelTypeSlack, domain.ChannelTypeWebhook} {
+		for _, c := range []domain.ErrorClass{
+			domain.ClassRetryable, domain.ClassRateLimited, domain.ClassPermanent,
+			domain.ClassConfigInvalid, domain.ClassAuthExpired,
+		} {
+			m.DeliveryDead.WithLabelValues(string(p), string(c))
+		}
 	}
 	if reg != nil {
 		reg.MustRegister(m.ClaimLost, m.RenderInvalid)
+		if delivers {
+			reg.MustRegister(m.DeliveryDead)
+		}
 	}
 	return m
 }

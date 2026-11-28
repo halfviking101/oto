@@ -1127,8 +1127,9 @@ func (c *Container) buildNotification(
 		// `oto_render_invalid_total`: a card oto could not build, whose delivery
 		// dies while the job reports success, so no queue metric ever moves. Left
 		// unregistered they are counters nothing could scrape, which is the same
-		// as not having them.
-		Metrics: notifservice.NewMetrics(reg),
+		// as not having them. `oto_delivery_dead_total` is registered only where
+		// deliveries are worked, so an API-only process does not show it at zero.
+		Metrics: notifservice.NewMetrics(reg, c.WorkersEnabled),
 		// The customer's per-Stanza templates (ADR 0037, ADR 0049). Resolution
 		// happens at claim time, on the notification side, so the renderer stays a
 		// pure function of (NotificationView, RenderOptions) and its golden files

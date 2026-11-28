@@ -91,6 +91,9 @@ type target struct {
 	// sent is every message Deliver was handed, so a test can read what reached
 	// the destination rather than only how often.
 	sent []chdomain.RenderedMessage
+
+	// deliverErr, when set, is what every Deliver answers with instead of a ref.
+	deliverErr error
 }
 
 func (t *target) Capabilities() chdomain.Capability { return t.caps }
@@ -101,6 +104,9 @@ func (t *target) Deliver(
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.delivers++
+	if t.deliverErr != nil {
+		return chdomain.DeliverResult{}, t.deliverErr
+	}
 	t.sent = append(t.sent, req.Message)
 	return chdomain.DeliverResult{
 		Ref: chdomain.MessageRef{ConversationID: "C123", MessageID: "1700000000.00020" + itoa(t.delivers)},
@@ -168,7 +174,7 @@ func newDispatchRig(t *testing.T, tgt *target, opts ...func(*service.DispatchCon
 	clk := clock.New()
 	rend := newRenderer()
 	// A nil registry is the house shape for tests: real collectors, no global.
-	metrics := service.NewMetrics(nil)
+	metrics := service.NewMetrics(nil, false)
 
 	channels := repository.NewChannelRepository(fx.pool)
 	deliveries := repository.NewDeliveryRepository(fx.pool)

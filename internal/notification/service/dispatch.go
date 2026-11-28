@@ -164,7 +164,7 @@ func NewDispatchService(cfg DispatchConfig) (*DispatchService, error) {
 		s.log = slog.Default()
 	}
 	if s.metrics == nil {
-		s.metrics = NewMetrics(nil)
+		s.metrics = NewMetrics(nil, false)
 	}
 	return s, nil
 }
@@ -181,6 +181,19 @@ type outcome struct {
 	// retry is returned to the queue so River applies §G.6's backoff. It is set
 	// only after the failure has already been persisted.
 	retry error
+	// died is the delivery this dispatch marked `dead`, reported by `report`
+	// only once the transaction has committed, so a rolled-back attempt is not
+	// counted twice.
+	died *death
+}
+
+// death is a delivery this dispatch marked `dead`.
+type death struct {
+	delivery domain.Delivery
+	channel  domain.Channel
+	class    domain.ErrorClass
+	// code is the provider's own error code, or the dead thread's reason.
+	code string
 }
 
 // sendPlan is everything TX 1 decided, handed across the transaction boundary to
@@ -222,6 +235,7 @@ func (s *DispatchService) Dispatch(
 	if err != nil {
 		return err
 	}
+	s.report(ctx, out)
 
 	if plan != nil {
 		// THE CLAIM IS NOW COMMITTED. Everything from here is outside the
@@ -230,6 +244,7 @@ func (s *DispatchService) Dispatch(
 		if err != nil {
 			return err
 		}
+		s.report(ctx, out)
 	}
 
 	switch {
@@ -438,7 +453,7 @@ func (s *DispatchService) recoverThread(
 		return outcome{}, nil, err
 	}
 	if th.State == domain.ThreadDead {
-		return s.recoverDeadThread(ctx, scope, gate, d, th, now)
+		return s.recoverDeadThread(ctx, scope, gate, d, channel, th, now)
 	}
 
 	// Move the head past everything already finished. This is the liveness half
@@ -466,7 +481,7 @@ func (s *DispatchService) recoverThread(
 	}
 	if th.State == domain.ThreadDead {
 		// The sweep above found a thread that died under us. Fall through to §H.9.
-		return s.recoverDeadThread(ctx, scope, gate, d, th, now)
+		return s.recoverDeadThread(ctx, scope, gate, d, channel, th, now)
 	}
 
 	// Not dead: the gate asked for recovery because this item could not make
@@ -507,14 +522,15 @@ func (s *DispatchService) recoverThread(
 		return outcome{}, nil, err
 	}
 	d.Status, d.ErrorClass = domain.DeliveryDead, domain.ClassPermanent
-	return outcome{}, nil, s.settle(ctx, scope, d, message, now)
+	died := &death{delivery: d, channel: channel, class: domain.ClassPermanent, code: why}
+	return outcome{died: died}, nil, s.settle(ctx, scope, d, message, now)
 }
 
 // recoverDeadThread runs the §H.9 transition for a thread a terminal provider
 // error killed.
 func (s *DispatchService) recoverDeadThread(
 	ctx context.Context, scope db.TenantScope, gate *ordering.Gate,
-	d domain.Delivery, th domain.Thread, now time.Time,
+	d domain.Delivery, channel domain.Channel, th domain.Thread, now time.Time,
 ) (outcome, *sendPlan, error) {
 	if !th.DeadReason.Recoverable() {
 		// Nothing will ever send here again. NOW sweep, so the backlog behind this
@@ -530,7 +546,8 @@ func (s *DispatchService) recoverDeadThread(
 			return outcome{}, nil, err
 		}
 		d.Status, d.ErrorClass = domain.DeliveryDead, domain.ClassPermanent
-		return outcome{}, nil, s.settle(ctx, scope, d, string(th.DeadReason), now)
+		died := &death{delivery: d, channel: channel, class: domain.ClassPermanent, code: string(th.DeadReason)}
+		return outcome{died: died}, nil, s.settle(ctx, scope, d, string(th.DeadReason), now)
 	}
 
 	// The pointer is recoverable. Clear it and re-root.
@@ -1046,6 +1063,7 @@ func (s *DispatchService) fail(
 		if err := s.channels.SetHealth(ctx, scope, c.ID, health, message, now); err != nil {
 			return outcome{}, err
 		}
+		c.HealthStatus = health
 	}
 
 	if class.Exhausted(d.Attempts) {
@@ -1060,7 +1078,8 @@ func (s *DispatchService) fail(
 			}
 		}
 		d.Status, d.ErrorClass = domain.DeliveryDead, class
-		return outcome{}, s.settle(ctx, scope, d, message, now)
+		died := &death{delivery: d, channel: c, class: class, code: code}
+		return outcome{died: died}, s.settle(ctx, scope, d, message, now)
 	}
 
 	wait := s.retryAfter(cause, class, d.Attempts)
@@ -1080,6 +1099,26 @@ func (s *DispatchService) fail(
 		return outcome{snoozeFor: wait, snoozeReason: "rate_limited"}, nil
 	}
 	return outcome{retry: cause}, nil
+}
+
+// report counts and logs a death once the dispatch that recorded it has
+// committed. Without it a revoked token, a bot removed from its channel or a
+// spent retry budget left no trace but `jobs: job succeeded`. WARN, not ERROR:
+// it is a destination's problem to fix, not an oto bug. The fields are ids and
+// codes, never the token or the message.
+func (s *DispatchService) report(ctx context.Context, out outcome) {
+	d := out.died
+	if d == nil {
+		return
+	}
+	provider := string(d.channel.Type)
+	s.metrics.DeliveryDead.WithLabelValues(provider, string(d.class)).Inc()
+	s.log.WarnContext(ctx, "notification: a delivery is dead and will not be retried",
+		"org_id", d.delivery.OrgID, "delivery_id", d.delivery.ID,
+		"notification_id", d.delivery.NotificationID, "thread_id", d.delivery.ThreadID,
+		"channel_id", d.channel.ID, "provider", provider,
+		"channel_health", string(d.channel.HealthStatus),
+		"error_class", string(d.class), "provider_code", d.code, "attempts", d.delivery.Attempts)
 }
 
 // retryAfter is §G.6's schedule.

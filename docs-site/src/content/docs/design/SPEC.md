@@ -5411,8 +5411,9 @@ Numbered, user-observable. v1 is not done until every one of these is demonstrab
 34. `GET /metrics` exposes at minimum: `oto_ingest_accepted_total`,
     `oto_ingest_rejected_total{reason}`, `oto_ingest_duration_seconds`, `oto_clock_skew_seconds`,
     `oto_thread_order_decisions_total{action,reason}`, `oto_thread_gap_recovered_total{reason}`,
-    `oto_thread_head_wait_seconds`, `oto_delivery_claim_lost_total{mode}` and
-    `oto_render_invalid_total{provider,renderer,mode}`. Every name in this
+    `oto_thread_head_wait_seconds`, `oto_delivery_claim_lost_total{mode}`,
+    `oto_render_invalid_total{provider,renderer,mode}` and
+    `oto_delivery_dead_total{provider,class}` (in the worker process's registry). Every name in this
     list is constructed by a collector in the tree and has a page in `docs/runbooks/`.
 
     **Facts that are deliberately not metrics.** Earlier drafts of this criterion promised seven
@@ -5428,7 +5429,6 @@ Numbered, user-observable. v1 is not done until every one of these is demonstrab
     | `oto_source_degraded_holds_total` | `source_health.status`. While it is not `healthy` the reaper is blocked (§B.4) — the hold is a *state you can read*, not a rate you must integrate |
     | `oto_notification_suppressed_total{reason}` | `notifications.suppressed_reason`, the closed set in `internal/notification/domain/suppression.go`. §B.6 requires every suppression to be a row with a place in the UI, so the durable record is the primary artefact and a counter would only be its shadow |
     | `oto_delivery_attempts_total{class}` | `notification_deliveries.attempts` and `.error_class`; the per-job rate is already on `oto_jobs_failed_total{class}` |
-    | `oto_delivery_dead_total` | `notification_deliveries.status = 'dead'` with `error_class`; the per-job rate is already on `oto_jobs_dead_total`, which is alertable and paged |
     | `oto_check_violation_total{constraint}` | A `23514` is mapped to `errs.KindInternal` with the **constraint name as the error `Code`** (§L.9, `internal/*/repository/errors.go`), so it surfaces as a 500 naming the constraint, in the log line and — on a job path — in `oto_jobs_failed_total{class="internal"}` |
 
     ⭐ `oto_render_invalid_total` WAS ON THIS TABLE AND HAS BEEN BUILT. It is now in the minimum
@@ -5440,6 +5440,11 @@ Numbered, user-observable. v1 is not done until every one of these is demonstrab
     sees a death. The struck name was not a missing metric standing in for a fact you could read
     elsewhere; it was the only alarm a whole failure mode had, and the table said otherwise. It
     carries no `check` label and §L.6 says why.
+
+    ⭐ `oto_delivery_dead_total` WAS ON THIS TABLE TOO AND HAS BEEN BUILT, for the same reason. Its
+    entry said the per-job rate was already on `oto_jobs_dead_total`. It never was: a revoked token
+    or a spent retry budget is recorded inside a `deliver.dispatch` job that succeeds, so the queue
+    counter stays flat.
 
     `oto_thread_recovered_total` was the eighth name here. It is not missing: it **shipped** as
     `oto_thread_gap_recovered_total`, and this criterion now uses the registered name.
