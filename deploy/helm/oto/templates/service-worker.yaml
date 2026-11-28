@@ -1,0 +1,32 @@
+{{/*
+The worker's metrics Service: one port, `metrics`, in front of the registry
+`oto worker` serves when `worker.metrics.enabled` is set. It exists so the
+worker can be scraped the way the API is, by a ServiceMonitor or
+VMServiceScrape selecting `app.kubernetes.io/component: worker`.
+
+⭐ WITHOUT IT THE WORKER'S ALERTS CANNOT FIRE. Every job, delivery and
+thread-ordering collector lives in the worker, so the API's /metrics carries no
+`oto_jobs_dead_total` and no `oto_delivery_claim_lost_total` — the rules in
+deploy/prometheus/oto-rules.yaml that name them would see no series at all.
+*/}}
+{{- if and .Values.worker.metrics.enabled .Values.config.telemetry.metrics_enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "oto.fullname" . }}-worker
+  labels:
+    {{- include "oto.labels" (dict "ctx" . "component" "worker") | nindent 4 }}
+  {{- with .Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: metrics
+      port: {{ .Values.worker.metrics.port }}
+      targetPort: metrics
+      protocol: TCP
+  selector:
+    {{- include "oto.selectorLabels" (dict "ctx" . "component" "worker") | nindent 4 }}
+{{- end }}

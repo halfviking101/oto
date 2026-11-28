@@ -227,6 +227,7 @@ The web UI cannot see this flag, so its `silent` and `source_removed` forecasts 
 | `OTO_LOG_SOURCE_LOCATION` | bool | `false` | has a default | Adds the caller `file:line` to every record. Costly. |
 | `OTO_TELEMETRY_METRICS_ENABLED` | bool | `true` | has a default | Serve the Prometheus registry. |
 | `OTO_TELEMETRY_METRICS_PATH` | path, must start with `/` | `/metrics` | has a default | Where the registry is served. |
+| `OTO_TELEMETRY_WORKER_METRICS_ADDR` | host:port, or empty | empty | optional | Where `oto worker` serves the registry at the metrics path, and nothing else. Empty listens on nothing. Every job and delivery metric lives in the worker, so a deployment running `oto api` and `oto worker` apart needs it to scrape them; the single-process `oto` ignores it. The Helm chart sets `:9090` (`worker.metrics`). |
 | `OTO_TELEMETRY_TRACING_ENABLED` | bool | `false` | has a default | Export OpenTelemetry traces. |
 | `OTO_TELEMETRY_OTLP_ENDPOINT` | host:port | `localhost:4317` | has a default | The OTLP collector. |
 | `OTO_TELEMETRY_OTLP_INSECURE` | bool | **`true`** | has a default | Send OTLP without TLS. On by default, which suits a sidecar collector and not a remote one. |
@@ -314,7 +315,7 @@ not exist.
 | CORS origins | `OTO_HTTP_CORS_ORIGINS=http://localhost:5173` (line 15) | `CORSOrigins: []string{}` (`config.go:317`) — the shipped default disables CORS entirely. The example's own comment says so; the line is a dev convenience that a production `.env` must remove. |
 | `OTO_RETENTION_UI_EVENTS` | absent | Exists, default `24h` (`config.go:388`). |
 | `OTO_BOOTSTRAP_PASSWORD` | absent | Required by `oto bootstrap` (`cmd/oto/bootstrap.go:60-62`). |
-| Whole sections | no `OTO_JOBS_*` (except `OTO_JOBS_EXPIRE_SILENT_AND_REMOVED`), no `OTO_HTTP_*` timeouts, no `OTO_DB_*` connection lifetimes, no `OTO_SECURITY_SESSION_*`, no `OTO_TELEMETRY_METRICS_PATH` / `_OTLP_INSECURE` / `_TRACE_SAMPLE_RATE`, no `OTO_SLACK_APP_TOKEN` | All exist with the defaults tabulated above. |
+| Whole sections | no `OTO_JOBS_*` (except `OTO_JOBS_EXPIRE_SILENT_AND_REMOVED`), no `OTO_HTTP_*` timeouts, no `OTO_DB_*` connection lifetimes, no `OTO_SECURITY_SESSION_*`, no `OTO_TELEMETRY_METRICS_PATH` / `_WORKER_METRICS_ADDR` / `_OTLP_INSECURE` / `_TRACE_SAMPLE_RATE`, no `OTO_SLACK_APP_TOKEN` | All exist with the defaults tabulated above. |
 
 Two further names appear in source comments and are read by nothing.
 `OTO_ALLOW_PRIVATE_WEBHOOK_TARGETS` is named in `internal/channels/providers/webhook/provider.go:57`

@@ -197,6 +197,21 @@ var (
 	openAPIErr  error
 )
 
+// MetricsRouter is the WHOLE HTTP surface of `oto worker` when
+// `telemetry.worker_metrics_addr` is set: the registry at the metrics path and
+// nothing else. No /healthz, no /readyz and no API — a worker answering a probe
+// would claim a liveness its listener cannot see, and an API route on a worker
+// port is a second front door. Nil when metrics are disabled or there is no
+// registry, so the caller listens on nothing.
+func (c *Container) MetricsRouter() http.Handler {
+	if !c.Config.Telemetry.MetricsEnabled || c.Telemetry == nil {
+		return nil
+	}
+	r := chi.NewRouter()
+	r.Method(http.MethodGet, c.Config.Telemetry.MetricsPath, c.Telemetry.MetricsHandler())
+	return r
+}
+
 func (c *Container) serveOpenAPI(w http.ResponseWriter, req *http.Request) {
 	openAPIOnce.Do(func() { openAPIJSON, openAPIErr = openapi.JSON() })
 	if openAPIErr != nil {

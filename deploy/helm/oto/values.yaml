@@ -350,9 +350,21 @@ worker:
       memory: 128Mi
     limits:
       memory: 512Mi
-  # The worker has no listener, so there is no HTTP probe to run. Liveness is
-  # left to the process: it exits on a fatal, and the Deployment restarts it.
+  # The worker serves no API and no health endpoint, so there is no HTTP probe to
+  # run. Liveness is left to the process: it exits on a fatal, and the
+  # Deployment restarts it.
   terminationGracePeriodSeconds: 90
+  # ⭐ THE WORKER'S OWN /metrics. Every job, delivery and thread-ordering
+  # collector — `oto_jobs_dead_total`, `oto_delivery_claim_lost_total`,
+  # `oto_render_invalid_total` and the rest — lives in the worker process, and
+  # the API's /metrics carries none of them. This sets
+  # `telemetry.worker_metrics_addr` on the worker and gives it a `metrics` port
+  # and a `<fullname>-worker` Service to scrape. It serves the registry at
+  # `config.telemetry.metrics_path` and nothing else, and renders nothing when
+  # `config.telemetry.metrics_enabled` is false.
+  metrics:
+    enabled: true
+    port: 9090
   podAnnotations: {}
   podLabels: {}
   nodeSelector: {}
