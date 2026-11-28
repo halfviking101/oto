@@ -27,6 +27,9 @@ just metrics oto_jobs_  # any prefix
 `OTO_TELEMETRY_METRICS_ENABLED=false`). The compose Prometheus scrapes it and evaluates
 [`deploy/prometheus/oto-rules.yaml`](../../deploy/prometheus/oto-rules.yaml), whose
 `runbook_url` annotations point back at these pages.
+A split deployment (`oto api` + `oto worker`, as the Helm chart runs) is different: what the worker
+records (jobs worked, deliveries, thread ordering) is served only by the worker, on
+`OTO_TELEMETRY_WORKER_METRICS_ADDR` ([configuration](/oto/setup/configuration/)).
 
 ## Ingestion — the promise a 202 makes
 
