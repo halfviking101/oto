@@ -694,7 +694,7 @@ release version:
     echo "      git push origin $v"
     echo
     echo "  That triggers .github/workflows/release.yml, which publishes"
-    echo "      ghcr.io/thulasi-ram/oto:$bare, :$v, :${bare%.*} and :sha-$sha"
+    echo "      ghcr.io/treebohotels/oto:$bare, :$v, :${bare%.*} and :sha-$sha"
     echo "  To undo before pushing:  git tag -d $v"
 
 # Watch the release pipeline for a tag, and report what it published.

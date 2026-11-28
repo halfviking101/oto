@@ -38,17 +38,23 @@ image:
   # (`oto api`, `oto worker`, `oto migrate`, `oto bootstrap`).
   #
   # ⭐ PUBLISHED BY .github/workflows/release.yml, ON EVERY `v*.*.*` TAG. The
-  # namespace is the GitHub repository's own owner (`thulasi-ram`), because that
+  # namespace is the GitHub repository's own owner (`treebohotels`), because that
   # is the only namespace the workflow's built-in GITHUB_TOKEN is allowed to
   # push a package to. This used to read `ghcr.io/thulasiram/oto` — an owner
   # this repository is not under, so no workflow could ever have written there.
+  #
+  # ⚠️ THE REPOSITORY MOVED FROM `thulasi-ram/oto` TO `treebohotels/oto` AFTER
+  # 0.2.1, AND THE IMAGES DID NOT MOVE WITH IT. 0.2.2 onward is published under
+  # `ghcr.io/treebohotels/oto`; 0.2.1 and earlier exist only under
+  # `ghcr.io/thulasi-ram/oto`. Pinning `tag` to one of those older builds with
+  # this chart therefore needs `repository` set back to the old path as well.
   #
   # Each release publishes `X.Y.Z` (this is the one appVersion resolves to),
   # `vX.Y.Z`, the moving `X.Y`, and `sha-<commit>`. THERE IS NO `latest` — see
   # the note on `tag` below; asking you to pin and then shipping a floating tag
   # would be a contradiction. `linux/amd64` and `linux/arm64` are both in the
   # manifest.
-  repository: ghcr.io/thulasi-ram/oto
+  repository: ghcr.io/treebohotels/oto
   # Defaults to the chart's appVersion when empty. Pin it in production: a
   # floating tag makes "which build is this" unanswerable, which is the question
   # GET /api/v1/version exists to answer — and the answer is stamped into the
