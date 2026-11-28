@@ -3445,6 +3445,8 @@ export interface paths {
          *     `oto_delivery_dead_total{provider,class}`. Every name listed here is constructed by a collector
          *     in the tree and documented in `docs/runbooks/`. `oto_delivery_dead_total` is in the worker
          *     process's registry only, so an `oto api` process does not serve it.
+         *     In a split deployment (`oto api` + `oto worker`) it is scrapeable only once the worker serves
+         *     its own metrics endpoint.
          *
          *     Do not write alert rules against names that are not exposed: a rule whose series never appears
          *     never fires, which is indistinguishable from a healthy system. Several counters promised by

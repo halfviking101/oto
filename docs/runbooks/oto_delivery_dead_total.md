@@ -4,7 +4,7 @@
 |---|---|
 | Type | counter |
 | Labels | `provider` — `slack`, `webhook` · `class` — `retryable`, `rate_limited`, `permanent`, `config_invalid`, `auth_expired` |
-| Registered in | `internal/notification/service/metrics.go`, in the **worker** process's registry only (`oto worker`, or the single-process `oto`); incremented in `internal/notification/service/dispatch.go` |
+| Registered in | `internal/notification/service/metrics.go`, in the **worker** process's registry only (`oto worker`, or the single-process `oto`); incremented in `internal/notification/service/dispatch.go`. In a split deployment (`oto api` + `oto worker`) the series is scrapeable only once the worker serves its own metrics endpoint |
 | Alertable | **YES.** Every increment is a notification that reached nobody |
 | Rule | `OtoDeliveryDead` in `deploy/prometheus/oto-rules.yaml` |
 
@@ -41,6 +41,7 @@ error_class= provider_code= attempts=
 - **`auth_expired`**: the credential is revoked or the account is inactive. Re-issue the token.
 - **`permanent`** with `not_in_channel` / `channel_not_found` / `is_archived`: invite the bot back,
   or point the channel at a conversation that exists.
+- **`permanent`** with `token_revoked` / `account_inactive`: re-issue the token.
 - **`config_invalid`**: if `oto_render_invalid_total` moved too it is an oto bug; otherwise check the
   channel's configuration.
 - **`retryable`** / **`rate_limited`**: the destination failed for the whole retry budget. See

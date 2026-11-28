@@ -79,7 +79,7 @@ in their own help strings.
 | Metric | Alertable | One line |
 |---|---|---|
 | [`oto_delivery_claim_lost_total`](/oto/runbooks/oto_delivery_claim_lost_total/) | **yes, page** | A send landed and could not be recorded |
-| [`oto_delivery_dead_total`](/oto/runbooks/oto_delivery_dead_total/) | **yes, page** | A delivery died and will not be retried. Worker process only |
+| [`oto_delivery_dead_total`](/oto/runbooks/oto_delivery_dead_total/) | **yes, page** | A delivery died and will not be retried. Worker process only; in a split deployment it is scrapeable only once the worker serves its own metrics endpoint |
 | [`oto_slack_unknown_action_total`](/oto/runbooks/oto_slack_unknown_action_total/) | **yes** | A button a human pressed that oto answered 200 and could not route |
 
 `internal/notification/service/metrics.go` and `internal/channels/service/metrics.go`.
