@@ -6,7 +6,7 @@ not a second place to write them.
 
 **It is deployed.** [`.github/workflows/pages.yml`](../.github/workflows/pages.yml)
 builds this directory on every push to `main` that touches a source doc, and
-publishes it to GitHub Pages at <https://thulasi-ram.github.io/oto>.
+publishes it to GitHub Pages at <https://treebohotels.github.io/oto>.
 
 The workflow builds from **source**, not from the committed mirror: `npm run
 build` runs the sync first, so a commit that edited a doc without re-syncing

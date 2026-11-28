@@ -40,8 +40,11 @@ any other, and the tag comes afterwards:
 
 ```bash
 # edit deploy/helm/oto/Chart.yaml — appVersion, and `version` if the chart moved
+git switch -c chore/release-0.2.0
 git commit -am 'chore(helm): the chart deploys 0.2.0 by default'
-git push origin main       # let ci run
+gh pr create               # main takes changes only through an approved pull request
+# … once it is approved and merged, and ci is green on the merge commit:
+git switch main && git pull
 just release v0.2.0        # refuses until ci is green on this exact commit
 ```
 
@@ -86,7 +89,13 @@ already taken.
 | `v0.1.0` | `type=ref,event=tag` | So the image tag and the git tag can be named with the same string. |
 | `sha-<commit>` | `type=sha,format=long` | Forensics: commit → image, without a release note. |
 
-All under `ghcr.io/thulasi-ram/oto`, for `linux/amd64` and `linux/arm64`.
+All under `ghcr.io/treebohotels/oto`, for `linux/amd64` and `linux/arm64`.
+
+The namespace is the repository's owner, because the workflow derives it from
+`github.repository`. The repository moved from `thulasi-ram/oto` to
+`treebohotels/oto` after v0.2.1, so **0.2.1 and earlier exist only under
+`ghcr.io/thulasi-ram/oto`** (and `oci://ghcr.io/thulasi-ram/charts/oto`), and
+0.2.2 onward only under `treebohotels`. Nothing was copied across.
 
 **There is no `latest`, on purpose.** `values.yaml` argues in the chart's own
 voice that a floating tag makes "which build is this" unanswerable, and
@@ -101,7 +110,7 @@ so "which commit produced this digest" is answerable with
 ### And the chart, as an OCI artifact
 
 ```
-oci://ghcr.io/thulasi-ram/charts/oto  --version 0.1.1
+oci://ghcr.io/treebohotels/charts/oto  --version 0.2.2
 ```
 
 `deploy/helm/oto` used to be reachable only by cloning this repository, which
@@ -156,87 +165,96 @@ digest:
 
 ## Package visibility
 
-**Checked on the first real run (`v0.1.0`) and it needed no intervention.** The
-package inherited this repository's public visibility, so the four tags were
-anonymously pullable the moment the workflow finished — verified with a token
-from `ghcr.io/token` carrying no credentials, and by `docker run` on a machine
-with no `ghcr.io` entry in its Docker config.
+**Under the `treebohotels` org, a new package is created private.** v0.2.2 was
+the first release after the move, and both packages it created — the image
+`oto` and the chart `charts/oto` — answered `403` to an anonymous pull until an
+org owner made each one public by hand. Under the previous personal owner the
+same packages had inherited the repository's public visibility, so this is a
+property of the org's package settings, not of the workflow.
 
-This is worth stating because the expectation recorded during the build was the
-opposite — that a new GHCR package is private until somebody flips it — and a
-release note that sends a maintainer to change a setting that is already correct
-is its own small trap.
+Nothing in the workflow can fix it: the built-in `GITHUB_TOKEN` can push to a
+package under the repository's owner but cannot change its visibility, and the
+pipeline's own pull-back steps authenticate, so they pass against a private
+package. **A release can finish green and still be unpullable by everyone
+outside the org.**
 
-It is still the thing to check first if a pull fails for someone outside the org,
-because nothing in the workflow can fix it: the built-in `GITHUB_TOKEN` pushes to
-a package under the repository's own owner and cannot change its visibility.
+Visibility belongs to the package, not to a version, so this is a one-time step
+per package. Both are public now and later tags inherit that. It comes back only
+when a release creates a package that did not exist before: a renamed image, a
+second chart, or another move of the repository.
 
-*GitHub → the `oto` package → Package settings → Change visibility.*
+The fix, for each package separately:
 
-### The chart is a second package, and it has to be checked once too
+*GitHub → the org's Packages tab → the package → Package settings → Danger Zone
+→ Change visibility → Public.*
 
-`charts/oto` is its own GHCR package with its own visibility, so the `oto`
-package being public says nothing about it. Two things make it likely to inherit
-this repository's visibility the same way: the repository is public, and helm
-turns `Chart.yaml`'s `sources[0]` into the `org.opencontainers.image.source`
-annotation GHCR links a package to a repository by.
+If Public is not offered, the org forbids public packages and an org owner has
+to allow them first under *Organization settings → Packages*. The org-level
+setting only permits public packages; it does not change ones that already
+exist.
 
-**Likely is not verified, and the failure mode is silent.** The pipeline's own
-pull-back step authenticates, so it cannot tell a public package from a private
-one. Confirm it anonymously after the first chart release:
+It matters more for the chart than for the image. A Helm consumer can be handed
+a registry login and `imagePullSecrets`, but **`kustomize`'s `helmCharts` has no
+credential path at all**, so an Argo CD repo-server pulling a private chart gets
+`unauthorized` and the `Application` never renders, with nothing useful in the
+error.
+
+### Check it anonymously after every release
+
+Your own shell is logged in to `ghcr.io` more often than not, and a logged-in
+pull says nothing about visibility. Point Docker and Helm at empty configs:
 
 ```bash
-# with no credentials for ghcr.io in this shell
-helm registry logout ghcr.io 2>/dev/null || true
-helm pull oci://ghcr.io/thulasi-ram/charts/oto --version 0.1.1
+export DOCKER_CONFIG="$(mktemp -d)" HELM_REGISTRY_CONFIG="$(mktemp -d)/registry.json"
+docker pull ghcr.io/treebohotels/oto:0.2.2
+helm pull oci://ghcr.io/treebohotels/charts/oto --version 0.2.2
 ```
 
-`unauthorized` means the package needs the one-time flip at *GitHub → the
-`charts/oto` package → Package settings → Change visibility*. It matters more
-here than it does for the image: a Helm consumer can be handed a registry login
-and `imagePullSecrets`, but **`kustomize`'s `helmCharts` has no credential path
-at all**, so an Argo CD repo-server pulling a private chart gets `unauthorized`
-and the `Application` never renders, with nothing useful in the error.
+Or ask the registry directly, which needs neither tool. A private package
+answers `403`, a public one `200`:
+
+```bash
+repo=treebohotels/oto   # and again with treebohotels/charts/oto
+tok="$(curl -s "https://ghcr.io/token?scope=repository:$repo:pull&service=ghcr.io" \
+  | python3 -c 'import sys,json; print(json.load(sys.stdin).get("token",""))')"
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $tok" \
+  -H 'Accept: application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json' \
+  "https://ghcr.io/v2/$repo/manifests/0.2.2"
+```
 
 For a genuinely private deployment the answer is `imagePullSecrets`, which the
 chart already projects into all four pod specs.
 
 ## Verifying a release
 
-What `v0.1.0` actually published, as the shape to expect:
+What `v0.2.2` published, as the shape to expect:
 
 ```
-ghcr.io/thulasi-ram/oto  0.1.0  0.1  v0.1.0  sha-267d5e12…  (linux/amd64, linux/arm64)
-oto v0.1.0 (commit 267d5e12c87f4d12eee8deaac8f73d2d7db84619, built 2026-08-26T10:40:39.670Z, go1.26.7)
-helm template … → image: ghcr.io/thulasi-ram/oto:0.1.0
+ghcr.io/treebohotels/oto  0.2.2  0.2  v0.2.2  sha-da5f3d45…  (linux/amd64, linux/arm64)
+oto v0.2.2 (commit da5f3d454acd6685c094cb52879f12279f96e5aa, built 2026-11-28T19:56:59.092Z, go1.26.11, ui: embedded (106 files))
+helm template … → image: ghcr.io/treebohotels/oto:0.2.2
 ```
 
-The version string gained a fifth field when the UI started shipping inside the
-binary, so from v0.1.3 onward expect:
+The `ui: embedded (N files)` field has been there since v0.1.3, when the UI
+started shipping inside the binary; earlier versions print four fields.
 
-```
-oto v0.1.3 (commit …, built …, go1.26.7, ui: embedded (82 files))
-```
-
-That last line is the whole point of the appVersion check: the chart's default,
+The last line is the whole point of the appVersion check: the chart's default,
 with no `image.tag` set, resolves to a tag that exists.
 
 ```bash
-docker pull ghcr.io/thulasi-ram/oto:0.1.0
-docker run --rm ghcr.io/thulasi-ram/oto:0.1.0 version
-docker buildx imagetools inspect ghcr.io/thulasi-ram/oto:0.1.0
-gh attestation verify oci://ghcr.io/thulasi-ram/oto:0.1.0 --repo thulasi-ram/oto
+docker pull ghcr.io/treebohotels/oto:0.2.2
+docker run --rm ghcr.io/treebohotels/oto:0.2.2 version
+docker buildx imagetools inspect ghcr.io/treebohotels/oto:0.2.2
+gh attestation verify oci://ghcr.io/treebohotels/oto:0.2.2 --repo treebohotels/oto
 
 helm template oto deploy/helm/oto --set secrets.databaseUrl=postgres://… \
   | grep 'image:'   # resolves to appVersion when image.tag is unset
 
-# the chart, from the first release that publishes one — v0.1.1 onward, since
-# v0.1.0 shipped an image and nothing else
-helm pull oci://ghcr.io/thulasi-ram/charts/oto --version 0.1.1
-helm show chart oci://ghcr.io/thulasi-ram/charts/oto --version 0.1.1
+helm pull oci://ghcr.io/treebohotels/charts/oto --version 0.2.2
+helm show chart oci://ghcr.io/treebohotels/charts/oto --version 0.2.2
 ```
 
-`just release-watch v0.1.0` follows the run and exits non-zero if it failed.
+`just release-watch v0.2.2` follows the run and exits non-zero if it failed.
 
 ## When a release goes wrong
 
@@ -264,6 +282,3 @@ they are running.
   today. A `softprops/action-gh-release` step and a `CHANGELOG.md` are the
   obvious next move, and are deliberately absent rather than forgotten — nothing
   currently generates notes worth publishing.
-- **No chart publishing.** `deploy/helm/oto` is installed from a checkout. An OCI
-  chart push to the same registry is a natural companion to the image, and would
-  make `appVersion` and the chart move together in one run.

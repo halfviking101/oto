@@ -310,7 +310,7 @@ URLs. It runs on `npm run dev` and `npm run build` inside
 
 - **The site is built, link-checked and deployed by CI.**
   [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes it to
-  <https://thulasi-ram.github.io/oto> on every push to `main` that touches a source doc. It builds
+  <https://treebohotels.github.io/oto> on every push to `main` that touches a source doc. It builds
   from `docs/` rather than from the committed mirror, so a missed sync deploys the right page — but
   re-sync anyway, because the mirror is what makes a docs change reviewable. `just docs-check` is
   the same build and the same link gate, locally.
