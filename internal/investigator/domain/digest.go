@@ -116,7 +116,7 @@ const MaxDigestCases = 200
 
 // DigestCase is one Case a digest window selected, as the digest itself counts it: the
 // episode, when it opened, and the labels the policy's matchers were evaluated against
-// (`alertname`, and `namespace` when the alert has one — ADR 0038's axes).
+// (the alert's full label set, as on the notification path).
 type DigestCase struct {
 	CaseID    uuid.UUID
 	Alertname string
