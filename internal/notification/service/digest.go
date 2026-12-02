@@ -435,9 +435,9 @@ func (s *DigestService) reportAbandoned(
 // notification path uses against the SAME labels. That is not a coincidence to be
 // preserved by care: `domain.Policy.Matches` is the single implementation, so a
 // policy cannot select one set of alerts for its individual notifications and a
-// different set for its digest. Since ADR 0038 the labels are oto's own axes —
-// `alertname`, and `namespace` when the alert has one — which is what makes
-// `namespace = "observability"` the useful matcher the digest is for.
+// different set for its digest. The labels are the alert's full label set
+// (`repository.DigestCase.Labels`), so `namespace = "observability"` and
+// `severity = "warning"` select here exactly what they select on that path.
 //
 // A policy with NO matchers digests the whole tenant, which is the same thing no
 // matchers already means everywhere else in this system.

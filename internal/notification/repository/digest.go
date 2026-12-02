@@ -56,16 +56,17 @@ type DigestCase struct {
 	// ⚠️ IT IS OTO'S CLOCK READ BEFORE THE TRANSACTION, NOT A COMMIT TIME, and the
 	// bounded lookback exists because of that. See `domain.DigestLookback`.
 	StartedAt time.Time
-	// Labels is the ADR-0038 group axes — `alertname`, plus `namespace` when the
-	// alert has one.
+	// Labels is the alert's FULL label set — `alerts.labels`, the same map the
+	// notification path evaluates a policy against (`snapshot.go` sets
+	// `GroupLabels = a.Labels`, and `notify.go`'s `matchLabels` reads it).
 	//
-	// ⛔ IT WAS SPELLED `GroupLabels` AND THE NAME OUTLIVED THE GROUP. Migration
-	// `00069` dropped `alert_groups`, so these are read off `alerts` directly; they
-	// are not a substitute for the dropped generation's labels but the SAME LABELS
-	// FROM THEIR SOURCE, because `alert_groups.group_labels` was derived from exactly
-	// those two columns. The old comment recorded that the rename was owed and that
-	// it was a two-file change belonging with the API renames; both files are being
-	// rewritten here anyway, so it is paid now.
+	// ⛔ IT WAS THE ADR-0038 GROUP AXES — `alertname`, plus `namespace` — AND THAT
+	// MADE A DIGEST BLIND TO EVERY OTHER LABEL. The axes were carried over from
+	// `alert_groups.group_labels` when migration `00069` dropped the group, but the
+	// notification path had already moved to the alert's own labels, so one policy
+	// selected two different sets of Cases: a `severity="warning"` policy routed
+	// warnings on the notification path and counted ZERO on the digest path, every
+	// window, with no error anywhere — the empty window simply never sends.
 	Labels map[string]string
 }
 
@@ -107,13 +108,14 @@ type DigestCase struct {
 // It rides `case_started_idx (org_id, started_at, id)` (migration 00053), which is
 // also why the ORDER BY costs nothing.
 //
-// ⭐ THE LABELS ARE BUILT, NOT READ, AND THE SHAPE IS COPIED FROM ADR 0038 EXACTLY.
-// `alertname` always; `namespace` ONLY when the alert has one. An absent namespace
-// must stay ABSENT rather than become the empty string, because Alertmanager's rule —
-// the rule `domain.Matcher` implements — treats a missing label as the empty string,
-// so `namespace != "x"` has to hold for an alert with no namespace. Emitting an
-// explicit empty value would change nothing for `=` and would still be a second
-// spelling of the same fact, which is how two matchers start disagreeing.
+// ⭐ THE LABELS ARE READ, NOT BUILT: `a.labels` IS THE MAP THE NOTIFICATION PATH
+// MATCHES. Building a narrower map here — it used to be ADR 0038's two axes — is a
+// second spelling of "what this policy selects", and the two spellings disagreed
+// about every matcher on any other label (`severity` first among them). The column is
+// already on the joined row, so this costs no extra read and no per-row expansion; the
+// row count, which `LIMIT $4` bounds, is unchanged. An absent label stays ABSENT,
+// which is what `domain.Matcher`'s Alertmanager rule (a missing label is the empty
+// string) needs for `!=` to hold.
 //
 // ⭐⭐ THE ORDER IS NEWEST FIRST, AND THAT IS WHERE `LIMIT $4` WAS MADE TO HURT AS
 // LITTLE AS POSSIBLE. A truncated read UNDERCOUNTS, which can only make a digest
@@ -132,9 +134,7 @@ type DigestCase struct {
 const digestCasesSQL = `
 SELECT o.id,
        o.started_at,
-       jsonb_strip_nulls(jsonb_build_object(
-           'alertname', a.alertname,
-           'namespace', a.namespace))
+       a.labels
   FROM alert_cases o
   JOIN alerts a ON a.id = o.alert_id AND a.org_id = o.org_id
  WHERE o.org_id = $1
