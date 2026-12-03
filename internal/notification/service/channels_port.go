@@ -95,6 +95,10 @@ type (
 	// reason every other view type is: `ViewService.digest` builds one and this is
 	// the only file in the module allowed to name `internal/channels/domain`.
 	DigestView = chdomain.DigestView
+	// DigestAlertnamesView is a digest's Cases tallied by alert name (ADR 0057).
+	DigestAlertnamesView = chdomain.DigestAlertnamesView
+	// DigestAlertnameView is one alert name in that tally.
+	DigestAlertnameView = chdomain.DigestAlertnameView
 	// IncidentView is an Incident fact's read model — what an Incident has instead
 	// of a GroupView (ADR 0052 §5), aliased for `ViewService.incidentCard`.
 	IncidentView = chdomain.IncidentView

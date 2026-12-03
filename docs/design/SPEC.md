@@ -2403,6 +2403,12 @@ CREATE TABLE notifications (
   -- waits for a Finding and is never amended with a later one; the webhook envelope carries it as
   -- `digest.finding`.
   digest_finding  JSONB,
+  -- 00112 (ADR 0057). This digest's Cases tallied by `alertname`, COPIED when the digest was sent
+  -- from the same matched set `digest_count` counts: `{"top": [{"alertname", "cases",
+  -- "namespaces", "more_namespaces"}], "more", "more_cases"}`, at most 15 names by cases
+  -- descending and 5 namespaces each. NULL on every other subject and on a digest written before
+  -- 00112. Never recomputed; the webhook envelope carries it as `digest.alertnames`.
+  digest_alertnames JSONB,
   -- 00104 (ADR 0054 §2). The Remedy transition a `remedy_*` Incident fact declares, COPIED in the
   -- transaction that made it. Set exactly on the six `remedy_*` reasons; never re-read.
   remedy          JSONB,
@@ -2461,6 +2467,8 @@ CREATE TABLE notifications (
                                                    -- carrying it still render.
   CONSTRAINT notifications_digest_finding_ck CHECK (
     digest_finding IS NULL OR (subject_kind = 'digest' AND jsonb_typeof(digest_finding) = 'object')),
+  CONSTRAINT notifications_digest_alertnames_ck CHECK (
+    digest_alertnames IS NULL OR (subject_kind = 'digest' AND jsonb_typeof(digest_alertnames) = 'object')),
   CONSTRAINT notifications_remedy_ck CHECK (
     (reason IN ('remedy_proposed','remedy_approved','remedy_declined','remedy_expired',
                 'remedy_executed','remedy_failed')) = (remedy IS NOT NULL)

@@ -152,7 +152,8 @@ type Group struct {
 	SourceGroupKey string `json:"source_group_key,omitempty"`
 }
 
-// Digest is one closed window summarised: a count and the span it was counted over.
+// Digest is one closed window summarised: a count, the span it was counted over, and
+// what it counted by alert name.
 //
 // ⚠️⚠️ THE SPAN IS HALF-OPEN — `[covered_from, covered_to)` — AND A CONSUMER THAT
 // TREATS IT AS CLOSED WILL DOUBLE-COUNT ONE CASE PER WINDOW. `covered_to` is the
@@ -201,6 +202,31 @@ type Digest struct {
 	// a new `omitempty` key adds a promise and alters none. It carries no verdict on
 	// delivery — a receiver that pages on it is paging on a model's judgement.
 	Finding *IncidentFinding `json:"finding,omitempty"`
+	// Alertnames is what `count` counted, tallied by alert name (ADR 0057): the alert
+	// names with the most Cases, most first, and how many names and Cases the list
+	// leaves out, so the listed `cases` plus `more_cases` is `count`. ABSENT on a digest
+	// written before migration 00112, which stored no tally. ⛔ ADDITIVE, for
+	// `finding`'s reason: a new `omitempty` key adds a promise and alters none.
+	Alertnames *DigestAlertnames `json:"alertnames,omitempty"`
+}
+
+// DigestAlertnames is a digest's Cases tallied by alert name. `top` is at most fifteen
+// entries, by `cases` descending and then by name; `more` alert names holding
+// `more_cases` Cases are not listed.
+type DigestAlertnames struct {
+	Top       []DigestAlertname `json:"top"`
+	More      int               `json:"more"`
+	MoreCases int               `json:"more_cases"`
+}
+
+// DigestAlertname is one alert name in a digest. `namespaces` is at most five
+// `namespace` label values, by Cases descending and then by name, and absent when no
+// Case under the name had one; `more_namespaces` counts the distinct ones left out.
+type DigestAlertname struct {
+	Alertname      string   `json:"alertname"`
+	Cases          int      `json:"cases"`
+	Namespaces     []string `json:"namespaces,omitempty"`
+	MoreNamespaces int      `json:"more_namespaces,omitempty"`
 }
 
 // Incident is one Incident as a consumer sees it: a set of Cases drawn as one story.

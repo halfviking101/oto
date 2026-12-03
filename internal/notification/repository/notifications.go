@@ -55,6 +55,9 @@ type notificationRow struct {
 	// digestFinding is the COPY a digest carried (migration 00102), NULL for the
 	// built-in body.
 	digestFinding []byte
+	// digestAlertnames is the tally a digest carried (migration 00112), NULL on every
+	// other row and on a digest written before it.
+	digestAlertnames []byte
 	// remedy is the Remedy transition a `remedy_*` fact declares (migration 00104), NULL on
 	// every other Reason.
 	remedy    []byte
@@ -76,7 +79,7 @@ func (r *notificationRow) scanInto() []any {
 		&r.digestWindowStart, &r.digestCount,
 		&r.digestCoveredFrom, &r.digestCoveredTo,
 		&r.incidentSequence,
-		&r.digestFinding, &r.remedy,
+		&r.digestFinding, &r.remedy, &r.digestAlertnames,
 		&r.createdAt, &r.updatedAt,
 	}
 }
@@ -120,6 +123,57 @@ func decodeDigestFinding(b []byte) *domain.DigestFinding {
 		Summary: j.Summary, Classification: j.Classification, Partial: j.Partial,
 		ConcludedAt: j.ConcludedAt.UTC(),
 	}
+}
+
+// digestAlertnamesJSON is `notifications.digest_alertnames` as stored (migration 00112).
+type digestAlertnamesJSON struct {
+	Top       []digestAlertnameJSON `json:"top"`
+	More      int                   `json:"more"`
+	MoreCases int                   `json:"more_cases"`
+}
+
+type digestAlertnameJSON struct {
+	Alertname      string   `json:"alertname"`
+	Cases          int      `json:"cases"`
+	Namespaces     []string `json:"namespaces,omitempty"`
+	MoreNamespaces int      `json:"more_namespaces,omitempty"`
+}
+
+func encodeDigestAlertnames(a *domain.DigestAlertnames) ([]byte, error) {
+	if a == nil {
+		return nil, nil
+	}
+	j := digestAlertnamesJSON{
+		Top: make([]digestAlertnameJSON, 0, len(a.Top)), More: a.Rest, MoreCases: a.RestCases,
+	}
+	for _, n := range a.Top {
+		j.Top = append(j.Top, digestAlertnameJSON{
+			Alertname: n.Alertname, Cases: n.Cases,
+			Namespaces: n.Namespaces, MoreNamespaces: n.RestNamespaces,
+		})
+	}
+	return json.Marshal(j)
+}
+
+// decodeDigestAlertnames reads the tally back. A row that cannot be decoded reads as no
+// tally, for decodeDigestFinding's reason: the card still has its count and span, and a
+// delivery that dead-letters over the list decorating them would cost the digest itself.
+func decodeDigestAlertnames(b []byte) *domain.DigestAlertnames {
+	if len(b) == 0 {
+		return nil
+	}
+	var j digestAlertnamesJSON
+	if err := json.Unmarshal(b, &j); err != nil {
+		return nil
+	}
+	out := &domain.DigestAlertnames{Rest: j.More, RestCases: j.MoreCases}
+	for _, n := range j.Top {
+		out.Top = append(out.Top, domain.DigestAlertname{
+			Alertname: n.Alertname, Cases: n.Cases,
+			Namespaces: n.Namespaces, RestNamespaces: n.MoreNamespaces,
+		})
+	}
+	return out
 }
 
 // remedyJSON is `notifications.remedy` as stored (migration 00104).
@@ -220,6 +274,7 @@ func (r notificationRow) toDomain() domain.Notification {
 		DigestCoveredFrom: r.digestCoveredFrom,
 		DigestCoveredTo:   r.digestCoveredTo,
 		DigestFinding:     decodeDigestFinding(r.digestFinding),
+		DigestAlertnames:  decodeDigestAlertnames(r.digestAlertnames),
 		Remedy:            decodeRemedy(r.remedy),
 		CreatedAt:         r.createdAt,
 		UpdatedAt:         r.updatedAt,
@@ -272,7 +327,7 @@ const notificationColumns = `
   reason, policy_id, state_version, idempotency_key, status, suppressed_reason,
   digest_window_start, digest_count, digest_covered_from, digest_covered_to,
   incident_sequence,
-  digest_finding, remedy,
+  digest_finding, remedy, digest_alertnames,
   created_at, updated_at`
 
 // ⚠️ THE ARBITER STAYS `(org_id, idempotency_key)` EVEN THOUGH A DIGEST HAS A
@@ -293,9 +348,9 @@ INSERT INTO notifications (
   reason, policy_id, state_version, idempotency_key, status, suppressed_reason,
   digest_window_start, digest_count, digest_covered_from, digest_covered_to,
   incident_sequence,
-  digest_finding, remedy,
+  digest_finding, remedy, digest_alertnames,
   created_at, updated_at)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$21,$22,$20,$20)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$21,$22,$23,$20,$20)
 ON CONFLICT (org_id, idempotency_key) DO NOTHING
 RETURNING` + notificationColumns
 
@@ -346,6 +401,11 @@ func (r *NotificationRepository) Insert(
 		return domain.Notification{}, false, mapErr(err, "notification_not_found", "encode a Remedy fact")
 	}
 
+	alertnames, err := encodeDigestAlertnames(n.DigestAlertnames)
+	if err != nil {
+		return domain.Notification{}, false, mapErr(err, "notification_not_found", "encode a digest's alert names")
+	}
+
 	var row notificationRow
 	err = r.db(ctx).QueryRow(ctx, insertNotificationSQL,
 		n.ID, s.OrgID(), string(n.SubjectKind), n.SubjectID,
@@ -354,7 +414,7 @@ func (r *NotificationRepository) Insert(
 		n.IdempotencyKey, string(n.Status), suppressed,
 		n.DigestWindowStart, n.DigestCount,
 		n.DigestCoveredFrom, n.DigestCoveredTo, sequence, n.CreatedAt,
-		finding, remedy,
+		finding, remedy, alertnames,
 	).Scan(row.scanInto()...)
 	switch {
 	case err == nil:

@@ -612,6 +612,7 @@ func (s *DigestService) emit(
 	count := len(cases)
 	coveredFrom, coveredTo := coveredSpanOf(p.Digest, start, floor, cases)
 	finding := s.findingFor(ctx, scope, p, start)
+	alertnames := digestAlertnamesOf(cases)
 	policyID := p.ID
 	windowStart := start
 	n := domain.Notification{
@@ -664,7 +665,11 @@ func (s *DigestService) emit(
 		// The Finding the window's run had reached BY NOW, copied — or nil, the built-in
 		// body. Read once, above, and never again for this window. See findingFor.
 		DigestFinding: finding,
-		CreatedAt:     s.clk.Now().UTC(),
+		// The SAME CASES the count was taken from, tallied by alert name (migration
+		// 00112, ADR 0057) — so the list and `digest_count` describe one set, and the
+		// card names what it counted without reading anything when it is drawn.
+		DigestAlertnames: &alertnames,
+		CreatedAt:        s.clk.Now().UTC(),
 	}
 	n.UpdatedAt = n.CreatedAt
 	// ⭐ NO OCCASION, AND THAT IS THE POINT OF THE WINDOW ORDINAL ABOVE. The occasion
@@ -801,6 +806,15 @@ func (s *DigestService) findingFor(
 		return nil
 	}
 	return &f
+}
+
+// digestAlertnamesOf tallies the Cases a digest is about to report by alert name.
+func digestAlertnamesOf(cases []repository.DigestCase) domain.DigestAlertnames {
+	labels := make([]map[string]string, 0, len(cases))
+	for _, c := range cases {
+		labels = append(labels, c.Labels)
+	}
+	return domain.SummariseDigestAlertnames(labels)
 }
 
 // sortChannels keeps a fan-out comparable between two runs of the same tick. It does

@@ -190,6 +190,31 @@ type DigestView struct {
 	// never here. ⭐ A SNAPSHOT: a renderer says when it was concluded every time it says
 	// what, and says "partial" when a budget cut it short.
 	Finding *FindingView
+	// Alertnames is what the digest counted, tallied by alert name (ADR 0057), or nil
+	// on a digest written before migration 00112, which never stored one. It was COPIED
+	// onto the digest when it was sent, from the Cases `Count` counts, so the two always
+	// describe one set. A renderer draws nil as the card it drew before: count and span.
+	Alertnames *DigestAlertnamesView
+}
+
+// DigestAlertnamesView is a digest's Cases tallied by alert name: the names with the
+// most Cases, most first, and how many names and Cases the list leaves out.
+//
+// ⚠️ ALERT NAMES AND NAMESPACES ARE UPSTREAM TEXT. They are label values a rule author
+// or an exporter wrote, and a renderer escapes every one of them.
+type DigestAlertnamesView struct {
+	Top []DigestAlertnameView
+	// Rest is how many alert names Top leaves out; RestCases how many Cases they hold.
+	Rest, RestCases int
+}
+
+// DigestAlertnameView is one alert name in a digest: its Case count and the namespaces
+// it fired in, most Cases first, with how many more namespaces there were.
+type DigestAlertnameView struct {
+	Alertname      string
+	Cases          int
+	Namespaces     []string
+	RestNamespaces int
 }
 
 // FindingView is a Finding as a card carries it — an Incident's latest, or the one a

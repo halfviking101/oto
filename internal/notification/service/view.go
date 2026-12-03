@@ -271,6 +271,17 @@ func (v *ViewService) digest(n domain.Notification) *NotificationView {
 			ConcludedAt:     f.ConcludedAt.UTC(),
 		}
 	}
+	// ⭐ SO IS THE ALERT-NAME TALLY (migration 00112, ADR 0057): copied when the digest was
+	// sent, from the Cases it counted. Nil on a digest written before 00112.
+	if a := n.DigestAlertnames; a != nil {
+		d.Alertnames = &DigestAlertnamesView{Rest: a.Rest, RestCases: a.RestCases}
+		for _, x := range a.Top {
+			d.Alertnames.Top = append(d.Alertnames.Top, DigestAlertnameView{
+				Alertname: x.Alertname, Cases: x.Cases,
+				Namespaces: x.Namespaces, RestNamespaces: x.RestNamespaces,
+			})
+		}
+	}
 	return &NotificationView{
 		Reason:     string(n.Reason),
 		Digest:     d,

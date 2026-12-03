@@ -12,7 +12,25 @@
     "count": 4,
     "covered_from": "2026-08-07T16:47:29Z",
     "covered_to": "2026-08-07T17:52:29Z",
-    "span_seconds": 3900
+    "span_seconds": 3900,
+    "alertnames": {
+      "top": [
+        {
+          "alertname": "KubePodCrashLooping",
+          "cases": 2,
+          "namespaces": [
+            "payments",
+            "web"
+          ]
+        },
+        {
+          "alertname": "NodeClockSkew",
+          "cases": 1
+        }
+      ],
+      "more": 1,
+      "more_cases": 1
+    }
   },
   "alerts": [],
   "summary": "[DIGEST] 4 new cases in 1h5m0s from 2026-08-07T16:47:29Z up to 2026-08-07T17:52:29Z"

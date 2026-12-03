@@ -225,8 +225,9 @@ card.
 root recovers it.
 
 **Digest** — a policy's windowed summary: over the last N seconds, this many Cases opened matching
-me, sent in *addition* to whatever else the policy routes.
-*Keyed by* a Conversation of kind `digest` with the policy's id (migrations 00058, 00070).
+me, and these alert names they were, sent in *addition* to whatever else the policy routes.
+*Keyed by* a Conversation of kind `digest` with the policy's id (migrations 00058, 00070; the
+alert-name tally is 00112, ADR 0057).
 *Commonly wrong:* reading it as a throttle or a damper. A `throttle` records that it withheld a fact;
 a digest withholds none. oto does not decide to be quiet about a firing.
 
