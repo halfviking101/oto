@@ -282,6 +282,12 @@ type Notification struct {
 	// delivery renders the same body and the card is drawn without a read (ViewService.
 	// digest).
 	DigestFinding *DigestFinding
+	// DigestAlertnames is this digest's Cases tallied by alert name (migration 00112,
+	// ADR 0057), COPIED when the digest was sent from the same rows it counted — nil on
+	// every other Reason and on a digest written before 00112, which never stored one.
+	// A copy for DigestFinding's reason: the card is drawn without a read, and a Case
+	// reaped later cannot shrink what a posted digest said it covered.
+	DigestAlertnames *DigestAlertnames
 	// Remedy is the Remedy transition a `remedy_*` Incident fact declares (migration 00104,
 	// ADR 0054 §2), COPIED in the transaction that made it — nil on every other Reason
 	// (`notifications_remedy_ck`). The card reads it off the row, never off the Remedy.

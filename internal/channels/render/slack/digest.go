@@ -64,12 +64,12 @@ func (r *Renderer) renderDigest(
 	nonce := renderNonce(v, o)
 	now := r.renderedAt(v)
 
-	// ⚠️ NOTHING ON THIS CARD IS UPSTREAM TEXT, WHICH IS WHY NOTHING HERE IS
-	// `escape`d. Every string is oto's own: a count, two timestamps and fixed prose.
-	// The first upstream value added to it — a policy NAME is the obvious candidate —
-	// has to go through `escape`, because it is operator-supplied and reaches a
-	// message.
-	blocks := make([]Block, 0, 5)
+	// ⚠️ THE ALERT NAMES AND NAMESPACES ARE THE ONLY UPSTREAM TEXT ON THIS CARD, and
+	// `digestAlertnames` puts every one through `code`, which escapes it: a label value
+	// is written by a rule author or an exporter, and `<!channel>` in one must not
+	// become a channel-wide ping. Everything else is oto's own: a count, two
+	// timestamps and fixed prose.
+	blocks := make([]Block, 0, 6)
 	blocks = append(blocks, sectionBlock(blockID("digest", nonce),
 		truncateSection(digestHead(), "")))
 	// ⭐ THE FINDING IS THE BODY WHEN THE DIGEST CARRIES ONE (ADR 0053 §4, git-bug
@@ -83,6 +83,12 @@ func (r *Renderer) renderDigest(
 			truncateSection(incidentFinding(*d.Finding), "")))
 	}
 	blocks = append(blocks, fieldsBlock(blockID("digestfacts", nonce), digestFields(d)))
+	// ⭐ WHAT THE COUNT COUNTED, BY ALERT NAME (ADR 0057). Absent on a digest written
+	// before migration 00112, which stored no tally: that card is the one it always was.
+	if a := d.Alertnames; a != nil && (len(a.Top) > 0 || a.Rest > 0) {
+		blocks = append(blocks, sectionBlock(blockID("digestalertnames", nonce),
+			truncateSection(digestAlertnames(*a), "")))
+	}
 	blocks = append(blocks, contextBlock(blockID("digestlook", nonce),
 		Text{Type: TypeMrkdwn, Text: truncateField(digestWhereToLook(d), "")}))
 	blocks = append(blocks, contextBlock(blockID("digestfooter", nonce),
@@ -174,6 +180,75 @@ func digestFields(d domain.DigestView) []Text {
 	add("Up to", slackDateTime(d.CoveredTo))
 
 	return fields
+}
+
+// Bounds on one line of `digestAlertnames`. An alert name is a Prometheus label value
+// and has no length limit of its own; a namespace is a Kubernetes name and has 63.
+const (
+	maxDigestAlertnameRunes = 100
+	maxDigestNamespaceRunes = 63
+	// digestRestReserve is room kept for the closing "+N more" line, which is
+	// written after the lines that fit and must never be the one cut off.
+	digestRestReserve = 80
+)
+
+// digestAlertnames lists what the digest counted: one line per alert name, most Cases
+// first, each with its count and the namespaces it fired in, and a closing line for
+// the names the list leaves out.
+//
+// ⭐ THE LIST IS BOUNDED TWICE AND THE COUNT NEVER. The row stores at most
+// `MaxDigestAlertnames` names (`notification/domain`), and here a line that would
+// take the section past Slack's 3 000 characters is folded into the "+N more" line
+// instead of being cut mid-word by `truncateSection`. Either way every Case is still
+// in a number on the card: the listed counts plus the remainder add up to the count.
+//
+//	*By alert name*
+//	• `KubePodCrashLooping` — 12 cases in `web`, `payments` +2 more
+//	• `NodeClockSkew` — 1 case
+//	_+3 more alert names, 9 cases_
+func digestAlertnames(a domain.DigestAlertnamesView) string {
+	const head = "*By alert name*"
+	lines := []string{head}
+	used := len(head)
+	rest, restCases := a.Rest, a.RestCases
+	for i, n := range a.Top {
+		line := digestAlertnameLine(n)
+		if used+1+len(line)+digestRestReserve > maxSectionText {
+			for _, folded := range a.Top[i:] {
+				rest++
+				restCases += folded.Cases
+			}
+			break
+		}
+		lines = append(lines, line)
+		used += 1 + len(line)
+	}
+	if rest > 0 {
+		lines = append(lines, "_+"+plural(rest, "more alert name", "more alert names")+
+			", "+plural(restCases, "case", "cases")+"_")
+	}
+	return strings.Join(lines, "\n")
+}
+
+// digestAlertnameLine is one alert name's line: `name` — N cases in `ns`, `ns` +N more.
+func digestAlertnameLine(n domain.DigestAlertnameView) string {
+	name := "_no alertname_"
+	if n.Alertname != "" {
+		name = code(truncateRunes(n.Alertname, maxDigestAlertnameRunes))
+	}
+	line := "• " + name + " — " + plural(n.Cases, "case", "cases")
+	if len(n.Namespaces) == 0 {
+		return line
+	}
+	namespaces := make([]string, 0, len(n.Namespaces))
+	for _, ns := range n.Namespaces {
+		namespaces = append(namespaces, code(truncateRunes(ns, maxDigestNamespaceRunes)))
+	}
+	line += " in " + strings.Join(namespaces, ", ")
+	if n.RestNamespaces > 0 {
+		line += " +" + strconv.Itoa(n.RestNamespaces) + " more"
+	}
+	return line
 }
 
 // digestWhereToLook is what a card with nothing to click owes its reader.

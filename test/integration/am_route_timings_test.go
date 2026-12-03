@@ -408,8 +408,8 @@ func TestEveryMigrationDownTo00028IsReversible(t *testing.T) {
 	if err != nil {
 		t.Fatalf("latest: %v", err)
 	}
-	if latest != 111 {
-		t.Fatalf("latest migration is %d, want 111 — this test pins the number so that a "+
+	if latest != 112 {
+		t.Fatalf("latest migration is %d, want 112 — this test pins the number so that a "+
 			"second migration claiming the same version is caught here. ⛔ Bumping this number "+
 			"is HALF the change: the new migration's Down needs an assertion below, or the pin "+
 			"is the only thing the new migration got and this test quietly shrank", latest)
@@ -1633,6 +1633,27 @@ func TestEveryMigrationDownTo00028IsReversible(t *testing.T) {
 	// accepts a kind the release below it cannot interpret. No column reading can
 	// see that, and it is the half most likely to be forgotten because nothing
 	// references it.
+	// ⭐ 00112 LETS A DIGEST NAME THE ALERTS IT COUNTED (ADR 0057): one nullable JSONB column on
+	// `notifications` and the CHECK that keeps it on digest rows. Its Down drops both; the column
+	// and the constraint are counted separately because a Down that dropped the column leaves no
+	// constraint to find, while one that only dropped the constraint leaves a column release N-1
+	// never writes.
+	if n := countColumns("notifications", "digest_alertnames"); n != 1 {
+		t.Fatalf("00112's column does not exist at migration 112")
+	}
+	if n := countConstraints("notifications_digest_alertnames_ck"); n != 1 {
+		t.Fatalf("00112's CHECK does not exist at migration 112")
+	}
+	if c := columnComment("notifications", "digest_alertnames"); !strings.Contains(c, "COPIED when the digest was sent") {
+		t.Fatalf("notifications.digest_alertnames' comment does not say it is a copy: %s", c)
+	}
+	down(112)
+	if n := countColumns("notifications", "digest_alertnames"); n != 0 {
+		t.Fatalf("00112's column survived its Down")
+	}
+	if n := countConstraints("notifications_digest_alertnames_ck"); n != 0 {
+		t.Fatalf("00112's CHECK survived its Down")
+	}
 	// ⭐ 00111 IS A TABLE FOR A PENDING RULE CHANGE (ADR 0054 §3, owner ruling O3): a proposal is a
 	// row, and only a different member's confirmation writes the rules. Its Down drops the table, the
 	// trigger that freezes a proposal and the function behind it, and keeps the rules an applied

@@ -1055,6 +1055,8 @@ func TestGoldenDigestWithNoRecordedSpan(t *testing.T) {
 	t.Parallel()
 	v := digestView()
 	v.Digest.CoveredFrom, v.Digest.CoveredTo = time.Time{}, time.Time{}
+	// A row older than 00070 is older than 00112 too, so it stored no tally either.
+	v.Digest.Alertnames = nil
 	msg := renderView(t, v, domain.ModePostRoot)
 	golden(t, "digest_no_span.golden.json", msg.Payload)
 }
@@ -1208,6 +1210,12 @@ func digestView() *domain.NotificationView {
 			Count:       7,
 			CoveredFrom: windowStart.Add(-4 * time.Minute),
 			CoveredTo:   windowStart.Add(10 * time.Minute),
+			// The seven Cases by alert name (ADR 0057): 4 + 2 + 1, most first.
+			Alertnames: &domain.DigestAlertnamesView{Top: []domain.DigestAlertnameView{
+				{Alertname: "KubePodCrashLooping", Cases: 4, Namespaces: []string{"payments", "web"}},
+				{Alertname: "KubeJobFailed", Cases: 2, Namespaces: []string{"batch"}},
+				{Alertname: "NodeClockSkew", Cases: 1},
+			}},
 		},
 		// A digest is built at claim time like everything else, a moment after the
 		// window it reports on closed.

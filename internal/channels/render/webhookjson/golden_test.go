@@ -161,7 +161,18 @@ func TestTheDigestEnvelopeIsFrozen(t *testing.T) {
 	// `covered_to - covered_from` equals `digest_window_s`.
 	from := renderedAt.Add(-70 * time.Minute)
 	to := renderedAt.Add(-5 * time.Minute)
-	golden(t, "digest.golden.json", render(t, digestView(4, from, to)).Payload)
+	v := digestView(4, from, to)
+	// The four Cases by alert name (ADR 0057): two listed names and one left out, so
+	// the listed `cases` plus `more_cases` is `count`, and a cluster-scoped alert
+	// carries no `namespaces` key at all.
+	v.Digest.Alertnames = &domain.DigestAlertnamesView{
+		Top: []domain.DigestAlertnameView{
+			{Alertname: "KubePodCrashLooping", Cases: 2, Namespaces: []string{"payments", "web"}},
+			{Alertname: "NodeClockSkew", Cases: 1},
+		},
+		Rest: 1, RestCases: 1,
+	}
+	golden(t, "digest.golden.json", render(t, v).Payload)
 }
 
 // TestTheSpanlessDigestEnvelopeIsFrozen is the pre-00070 row: a count oto is sure of

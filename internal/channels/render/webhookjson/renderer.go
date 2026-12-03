@@ -396,7 +396,7 @@ func plural(n int, one, many string) string {
 
 // mapDigest projects the digest's facts and NOTHING ELSE.
 //
-// ⭐ IT COPIES A COUNT AND A SPAN AND COMPOSES NO SENTENCE, which is the shape
+// ⭐ IT COPIES A COUNT, A SPAN AND THE ALERT-NAME TALLY AND COMPOSES NO SENTENCE, which is the shape
 // `78388fb` was about. `DigestView` carries facts precisely so that each channel can
 // lay them out its own way; a webhook consumer wants the number and the two instants
 // in machine form, and the one human sentence it also gets lives in `summary` where
@@ -419,6 +419,17 @@ func mapDigest(d domain.DigestView) *Digest {
 			Classification:  f.Classification,
 			Partial:         f.Partial,
 			ConcludedAt:     f.ConcludedAt.UTC(),
+		}
+	}
+	if a := d.Alertnames; a != nil {
+		out.Alertnames = &DigestAlertnames{
+			Top: make([]DigestAlertname, 0, len(a.Top)), More: a.Rest, MoreCases: a.RestCases,
+		}
+		for _, n := range a.Top {
+			out.Alertnames.Top = append(out.Alertnames.Top, DigestAlertname{
+				Alertname: n.Alertname, Cases: n.Cases,
+				Namespaces: n.Namespaces, MoreNamespaces: n.RestNamespaces,
+			})
 		}
 	}
 	if d.CoveredFrom.IsZero() || d.CoveredTo.IsZero() {

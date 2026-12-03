@@ -38,6 +38,14 @@
           ]
         },
         {
+          "type": "section",
+          "block_id": "oto_digestalertnames_e6163e861f",
+          "text": {
+            "type": "mrkdwn",
+            "text": "*By alert name*\n• `KubePodCrashLooping` — 4 cases in `payments`, `web`\n• `KubeJobFailed` — 2 cases in `batch`\n• `NodeClockSkew` — 1 case"
+          }
+        },
+        {
           "type": "context",
           "block_id": "oto_digestlook_e6163e861f",
           "elements": [
