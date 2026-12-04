@@ -310,9 +310,15 @@ UPDATE notification_policies SET
     -- A CASE for the template's reason: clearing it (00102) is how an operator puts a
     -- policy's digest back on the built-in body.
     digest_investigator_id = CASE WHEN $23 THEN $24 ELSE digest_investigator_id END,
-    -- COALESCE, for the reason subject_kinds uses one: the column is NOT NULL (00113), so a nil
-    -- parameter can only mean "leave it alone".
-    digest_delivery = COALESCE($25, digest_delivery),
+    -- The column is NOT NULL (00113), so a nil parameter means "leave it alone" — but
+    -- "it" is the value the policy reads as. A row left with no window holds
+    -- 'thread_reply', and a row release N-1 left with 'new_message' and no window
+    -- (which reads back as 'thread_reply') is stored as what it read as, so a
+    -- later edit that sets a window cannot bring the stale value back unasked.
+    digest_delivery = CASE
+        WHEN (CASE WHEN $11 THEN $12 ELSE digest_window_s END) IS NULL THEN 'thread_reply'
+        ELSE COALESCE($25, CASE WHEN digest_window_s IS NULL THEN 'thread_reply' ELSE digest_delivery END)
+    END,
     updated_at  = GREATEST(updated_at, $22)
  WHERE org_id = $1 AND id = $2 AND deleted_at IS NULL
 RETURNING id`

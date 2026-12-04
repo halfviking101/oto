@@ -119,10 +119,6 @@ func (d DigestDelivery) Valid() bool {
 	return d == DigestThreadReply || d == DigestNewMessage
 }
 
-// NewMessagePerWindow reports whether each window of this digest is posted as its
-// own top-level message rather than as a reply in the policy's conversation.
-func (d Digest) NewMessagePerWindow() bool { return d.Delivery == DigestNewMessage }
-
 // DeliveryOrDefault is `Delivery` with the zero value spelled as the default, which
 // is what the column and the wire carry.
 func (d Digest) DeliveryOrDefault() DigestDelivery {

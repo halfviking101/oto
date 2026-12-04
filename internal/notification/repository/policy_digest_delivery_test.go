@@ -119,3 +119,55 @@ func TestAPolicyWithNoWindowReadsBackAsThreadReply(t *testing.T) {
 	patch := domain.PolicyPatch{Name: &name}
 	require.NoError(t, patch.ValidateAgainst(got), "the policy N-1 left behind cannot be renamed")
 }
+
+// TestAStaleNewMessageIsNotBroughtBackByTheNextWrite — the row N-1 left behind reads as
+// `thread_reply`, so the next write stores `thread_reply`, and turning the digest back on
+// without naming the delivery replies in one thread, as the operator was shown. That
+// holds whether the next write is a rename or the edit that sets the window itself.
+func TestAStaleNewMessageIsNotBroughtBackByTheNextWrite(t *testing.T) {
+	t.Parallel()
+
+	fx := newFixture(t)
+	repo := repository.NewConfigRepository(fx.h.Pool, fx.h.Clock)
+	asked := domain.DigestNewMessage
+	window := 6 * time.Hour
+	windowPtr := &window
+
+	leftByN1 := func() uuid.UUID {
+		t.Helper()
+		created, err := repo.CreatePolicy(fx.h.Ctx, fx.scope, digestDraft(fx.channel, &asked))
+		require.NoError(t, err)
+		fx.h.Exec(`UPDATE notification_policies SET digest_window_s = NULL WHERE id = $1`, created.ID)
+		return created.ID
+	}
+	stored := func(policyID uuid.UUID) string {
+		t.Helper()
+		var v string
+		require.NoError(t, fx.h.Pool.QueryRow(fx.h.Ctx,
+			`SELECT digest_delivery FROM notification_policies WHERE id = $1`, policyID).Scan(&v))
+		return v
+	}
+
+	renamedFirst := leftByN1()
+	name := "renamed-" + uuid.NewString()[:8]
+	renamed, err := repo.UpdatePolicy(fx.h.Ctx, fx.scope, renamedFirst, domain.PolicyPatch{Name: &name})
+	require.NoError(t, err)
+	require.Equal(t, domain.DigestThreadReply, renamed.Digest.Delivery)
+	require.Equal(t, "thread_reply", stored(renamedFirst), "the rename did not store what the policy read as")
+
+	reenabled, err := repo.UpdatePolicy(fx.h.Ctx, fx.scope, renamedFirst, domain.PolicyPatch{DigestWindow: &windowPtr})
+	require.NoError(t, err)
+	require.Equal(t, domain.DigestThreadReply, reenabled.Digest.Delivery,
+		"turning the digest back on brought back a delivery nobody asked for")
+
+	direct := leftByN1()
+	reenabled, err = repo.UpdatePolicy(fx.h.Ctx, fx.scope, direct, domain.PolicyPatch{DigestWindow: &windowPtr})
+	require.NoError(t, err)
+	require.Equal(t, domain.DigestThreadReply, reenabled.Digest.Delivery,
+		"setting the window on a row N-1 left behind brought back its stale new_message")
+	require.Equal(t, "thread_reply", stored(direct))
+
+	optedIn, err := repo.UpdatePolicy(fx.h.Ctx, fx.scope, direct, domain.PolicyPatch{DigestDelivery: &asked})
+	require.NoError(t, err)
+	require.Equal(t, domain.DigestNewMessage, optedIn.Digest.Delivery, "an explicit opt-in was not stored")
+}

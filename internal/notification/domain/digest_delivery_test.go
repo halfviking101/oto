@@ -21,18 +21,18 @@ func TestADigestRepliesInOneThreadUnlessItsPolicyAsks(t *testing.T) {
 
 	p := digestPolicy(6*time.Hour, 0)
 	require.NoError(t, p.Validate())
-	assert.False(t, p.Digest.NewMessagePerWindow(), "a policy that asked for nothing posts new messages")
+	assert.NotEqual(t, domain.DigestNewMessage, p.Digest.Delivery, "a policy that asked for nothing posts new messages")
 	assert.Equal(t, domain.DigestThreadReply, p.Digest.DeliveryOrDefault(),
 		"the zero value must read as the column default, `thread_reply`")
 
 	p.Digest.Delivery = domain.DigestNewMessage
 	require.NoError(t, p.Validate(), "a digest policy may ask for a new message per window")
-	assert.True(t, p.Digest.NewMessagePerWindow())
+	assert.Equal(t, domain.DigestNewMessage, p.Digest.Delivery)
 	assert.Equal(t, domain.DigestNewMessage, p.Digest.DeliveryOrDefault())
 
 	p.Digest.Delivery = domain.DigestThreadReply
 	require.NoError(t, p.Validate(), "`thread_reply` named explicitly is the default, not a new state")
-	assert.False(t, p.Digest.NewMessagePerWindow())
+	assert.Equal(t, domain.DigestThreadReply, p.Digest.DeliveryOrDefault())
 }
 
 // TestANewMessagePerWindowNeedsAWindow — `new_message` says how each window is posted, so
